@@ -1,0 +1,33 @@
+   Compiling jotter-theme-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\theme-service)
+error: prefix `png` is unknown
+  --> crates\theme-service\tests\theme_service.rs:80:57
+   |
+80 |                #write { background: url("../img/missing.png"); }\n\
+   |                                                         ^^^ unknown prefix
+   |
+   = note: prefixed identifiers and literals are reserved since Rust 2021
+help: consider inserting whitespace here
+   |
+80 |                #write { background: url("../img/missing.png "); }\n\
+   |                                                            +
+
+error: expected one of `;` or `else`, found `/`
+  --> crates\theme-service\tests\theme_service.rs:80:44
+   |
+80 |                #write { background: url("../img/missing.png"); }\n\
+   |                                            ^ expected one of `;` or `else`
+
+error[E0432]: unresolved imports `jotter_theme_service::Appearance`, `jotter_theme_service::CssRole`, `jotter_theme_service::ResourceStatus`, `jotter_theme_service::ThemeError`, `jotter_theme_service::ThemeSelection`, `jotter_theme_service::ThemeService`
+ --> crates\theme-service\tests\theme_service.rs:5:5
+  |
+5 |     Appearance, CssRole, ResourceStatus, ThemeError, ThemeSelection, ThemeService,
+  |     ^^^^^^^^^^  ^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^  ^^^^^^^^^^^^^^  ^^^^^^^^^^^^ no `ThemeService` in the root
+  |     |           |        |               |           |
+  |     |           |        |               |           no `ThemeSelection` in the root
+  |     |           |        |               no `ThemeError` in the root
+  |     |           |        no `ResourceStatus` in the root
+  |     |           no `CssRole` in the root
+  |     no `Appearance` in the root
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `jotter-theme-service` (test "theme_service") due to 3 previous errors

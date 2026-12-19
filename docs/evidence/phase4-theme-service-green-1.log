@@ -1,0 +1,29 @@
+   Compiling jotter-theme-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\theme-service)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1.19s
+     Running unittests src\lib.rs (target\debug\deps\jotter_theme_service-d9555c3a453f43a1.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\theme_service.rs (target\debug\deps\theme_service-fce44c7e590f3c1f.exe)
+
+running 9 tests
+test light_dark_and_auto_selection_resolve_the_theme_name ... ok
+test missing_theme_is_an_error ... ok
+test theme_name_traversal_is_rejected ... ok
+test load_for_appearance_uses_the_resolved_theme ... ok
+test discovers_themes_sorted_and_ignores_user_css ... ok
+test missing_user_css_is_skipped ... ok
+test relative_resources_are_resolved_without_rewriting_css ... ok
+test remote_resources_are_blocked_by_default_and_logged ... ok
+test loads_cascade_in_typora_order_with_original_bytes ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests jotter_theme_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

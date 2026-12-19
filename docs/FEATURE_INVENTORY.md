@@ -34,9 +34,9 @@ parity.
 | Extensions | Diagrams / TOC / alerts | unimplemented | Later milestone |
 | Extensions | Highlight / super / subscript / emoji | unimplemented | Later milestone |
 | Writing aids | Word count / outline / status bar | unimplemented | Later milestone |
-| Appearance | Typora 1 CSS runtime loading | unimplemented | Phase 4 |
-| Appearance | Light / dark / auto | unimplemented | Phase 4 |
-| Appearance | User CSS cascade order | unimplemented | Phase 4 |
+| Appearance | Typora 1 CSS runtime loading | candidate-only | Original CSS bytes preserved; no reference computed styles |
+| Appearance | Light / dark / auto | candidate-only | Deterministic selection API; OS appearance wiring pending |
+| Appearance | User CSS cascade order | candidate-only | basic → theme → base.user.css → theme.user.css test |
 | Windowing | Native menus / dialogs | unimplemented | Phase 1 candidate |
 | Windowing | DPI scaling / clean exit | unimplemented | Phase 1 gate |
 | Export | Themed HTML / HTML without styles | unimplemented | Phase 5 |
