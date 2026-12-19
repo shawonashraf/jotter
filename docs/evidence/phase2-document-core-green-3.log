@@ -1,0 +1,40 @@
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.83s
+     Running unittests src\lib.rs (target\debug\deps\jotter_document_core-190cb2d45e4813bb.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\blocks.rs (target\debug\deps\blocks-8269af4efea4c25e.exe)
+
+running 11 tests
+test nested_quote_and_list_keep_exact_outer_and_inner_spans ... ok
+test toc_and_thematic_break_are_distinct_blocks ... ok
+test front_matter_span_includes_both_delimiters ... ok
+test fenced_code_span_includes_info_and_closing_fence ... ok
+test footnote_span_includes_indented_continuation ... ok
+test math_span_covers_both_delimiters ... ok
+test setext_headings_include_their_underline ... ok
+test table_span_includes_header_delimiter_and_rows ... ok
+test raw_html_span_covers_the_whole_block ... ok
+test task_list_span_and_task_count_are_exact ... FAILED
+test every_block_span_is_on_a_utf8_boundary_and_covers_the_source ... ok
+
+failures:
+
+---- task_list_span_and_task_count_are_exact stdout ----
+
+thread 'task_list_span_and_task_count_are_exact' (35852) panicked at crates\document-core\tests\blocks.rs:94:5:
+assertion `left == right` failed
+  left: "- [ ] open task\n- [x] completed task\n\nTerm with reference link [ref][id].\n\n[id]: https://example.com \"Reference\"\n\n\tTab-indented text and trailing spaces  \nnext line after hard break.\n"
+ right: "- [ ] open task\n- [x] completed task\n"
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    task_list_span_and_task_count_are_exact
+
+test result: FAILED. 10 passed; 1 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+error: test failed, to rerun pass `-p jotter-document-core --test blocks`

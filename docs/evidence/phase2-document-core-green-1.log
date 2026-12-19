@@ -1,0 +1,88 @@
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+error[E0408]: variable `value` is not bound in all patterns
+   --> crates\document-core\src\parser.rs:906:20
+    |
+906 |     matches!(rest, Some("") | Some(value) if value.is_empty() || value.starts_with(' ') || value.starts_with('\t'))
+    |                    ^^^^^^^^        ----- variable not in all patterns
+    |                    |
+    |                    pattern doesn't bind `value`
+
+warning: unused import: `std::ops::Range`
+ --> crates\document-core\src\document.rs:1:5
+  |
+1 | use std::ops::Range;
+  |     ^^^^^^^^^^^^^^^
+  |
+  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default
+
+warning: unused imports: `Line` and `split_lines`
+  --> crates\document-core\src\lib.rs:19:23
+   |
+19 | pub(crate) use line::{split_lines, Line};
+   |                       ^^^^^^^^^^^  ^^^^
+
+warning: unused import: `parser::parse_blocks`
+  --> crates\document-core\src\lib.rs:20:16
+   |
+20 | pub(crate) use parser::parse_blocks;
+   |                ^^^^^^^^^^^^^^^^^^^^
+
+error[E0308]: mismatched types
+   --> crates\document-core\src\parser.rs:794:16
+    |
+791 | fn is_fence_close(text: &str, marker: u8, count: usize) -> bool {
+    |                                                            ---- expected `bool` because of return type
+...
+794 |         return None;
+    |                ^^^^ expected `bool`, found `Option<_>`
+    |
+    = note: expected type `bool`
+               found enum `Option<_>`
+help: use `Option::is_some` to test if the `Option` has a value
+    |
+794 |         return None.is_some();
+    |                    ++++++++++
+
+warning: value assigned to `last` is never read
+   --> crates\document-core\src\parser.rs:298:24
+    |
+298 |         let mut last = index;
+    |                        ^^^^^ this value is reassigned later and never used
+...
+307 |                 last = line - 1;
+    |                 --------------- `last` is overwritten here before the previous value is read
+    |
+    = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default
+
+warning: value assigned to `next` is never read
+   --> crates\document-core\src\parser.rs:299:24
+    |
+299 |         let mut next = index + 1;
+    |                        ^^^^^^^^^ this value is reassigned later and never used
+...
+308 |                 next = line;
+    |                 ----------- `next` is overwritten here before the previous value is read
+
+warning: unused variable: `bytes`
+   --> crates\document-core\src\parser.rs:857:9
+    |
+857 |     let bytes = text.as_bytes();
+    |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_bytes`
+    |
+    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default
+
+error[E0381]: used binding `value` isn't initialized on any path leading to this point
+   --> crates\document-core\src\parser.rs:906:46
+    |
+906 |     matches!(rest, Some("") | Some(value) if value.is_empty() || value.starts_with(' ') || value.starts_with('\t'))
+    |                                    -----     ^^^^^ `*value` used here but it isn't initialized on any path leading to this point
+    |                                    |
+    |                                    binding declared here but left uninitialized
+
+Some errors have detailed explanations: E0308, E0381, E0408.
+For more information about an error, try `rustc --explain E0308`.
+warning: `jotter-document-core` (lib test) generated 6 warnings (6 duplicates)
+error: could not compile `jotter-document-core` (lib test) due to 3 previous errors; 6 warnings emitted
+warning: build failed, waiting for other jobs to finish...
+warning: `jotter-document-core` (lib) generated 6 warnings
+error: could not compile `jotter-document-core` (lib) due to 3 previous errors; 6 warnings emitted

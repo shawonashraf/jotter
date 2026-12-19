@@ -6,6 +6,7 @@ run cannot hide a missing test or a regression.
 | Phase | Slice | Red log | Green log |
 |---|---|---|---|
 | 0 | Workspace baseline | n/a | `docs/evidence/phase0-workspace.log` |
+| 2 | Document core: round-trip, spans, editing | `docs/evidence/phase2-document-core-red.log` | `docs/evidence/phase2-document-core-green.log` |
 
 Rules:
 

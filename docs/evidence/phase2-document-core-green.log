@@ -1,0 +1,57 @@
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.44s
+     Running unittests src\lib.rs (target\debug\deps\jotter_document_core-190cb2d45e4813bb.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\blocks.rs (target\debug\deps\blocks-8269af4efea4c25e.exe)
+
+running 11 tests
+test fenced_code_span_includes_info_and_closing_fence ... ok
+test footnote_span_includes_indented_continuation ... ok
+test setext_headings_include_their_underline ... ok
+test math_span_covers_both_delimiters ... ok
+test table_span_includes_header_delimiter_and_rows ... ok
+test nested_quote_and_list_keep_exact_outer_and_inner_spans ... ok
+test front_matter_span_includes_both_delimiters ... ok
+test raw_html_span_covers_the_whole_block ... ok
+test task_list_span_and_task_count_are_exact ... ok
+test toc_and_thematic_break_are_distinct_blocks ... ok
+test every_block_span_is_on_a_utf8_boundary_and_covers_the_source ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\editing.rs (target\debug\deps\editing-64b48d6c9e9ba5f7.exe)
+
+running 7 tests
+test invalid_block_index_is_an_error_and_does_not_mutate ... ok
+test replacement_rejects_malformed_control_bytes ... ok
+test replacing_a_block_with_multiple_lines_reparses_the_document ... ok
+test replacement_at_eof_without_final_newline_does_not_add_one ... ok
+test editing_one_block_changes_only_that_blocks_bytes ... ok
+test replacing_a_block_in_crlf_document_uses_crlf ... ok
+test untouched_blocks_keep_exact_bytes_after_an_edit ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\round_trip.rs (target\debug\deps\round_trip-e1ab94da1c100720.exe)
+
+running 7 tests
+test empty_document_has_no_blocks_and_round_trips ... ok
+test malformed_utf8_is_rejected_by_policy ... ok
+test bom_is_preserved_and_not_part_of_editable_source ... ok
+test missing_final_newline_is_preserved ... ok
+test crlf_line_endings_are_preserved ... ok
+test unicode_text_and_emoji_survive_untouched ... ok
+test unchanged_documents_are_byte_identical_after_parse_and_serialization ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_document_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

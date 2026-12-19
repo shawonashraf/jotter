@@ -1,0 +1,32 @@
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.92s
+     Running unittests src\lib.rs (target\debug\deps\jotter_document_core-190cb2d45e4813bb.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\blocks.rs (target\debug\deps\blocks-8269af4efea4c25e.exe)
+
+running 11 tests
+
+thread 'table_span_includes_header_delimiter_and_rows' (11312) has overflowed its stack
+
+thread 'fenced_code_span_includes_info_and_closing_fence' (31272) has overflowed its stack
+
+thread 'toc_and_thematic_break_are_distinct_blocks' (30320) has overflowed its stack
+
+thread 'nested_quote_and_list_keep_exact_outer_and_inner_spans' (35876) has overflowed its stack
+
+thread '
+thread 'every_block_span_is_on_a_utf8_boundary_and_covers_the_sourcetask_list_span_and_task_count_are_exact' (' (3782435100) has overflowed its stack
+) has overflowed its stack
+
+thread 'setext_headings_include_their_underline' (38008) has overflowed its stack
+
+thread 'front_matter_span_includes_both_delimiters' (41284) has overflowed its stack
+error: test failed, to rerun pass `-p jotter-document-core --test blocks`
+
+Caused by:
+  process didn't exit successfully: `C:\Users\Shawon\Projects\jotter\target\debug\deps\blocks-8269af4efea4c25e.exe` (exit code: 0xc00000fd, STATUS_STACK_OVERFLOW)
+note: test exited abnormally; to see the full output pass --no-capture to the harness.

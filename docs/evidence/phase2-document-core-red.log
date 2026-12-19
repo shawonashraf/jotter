@@ -1,0 +1,39 @@
+   Compiling once_cell v1.21.4
+   Compiling windows-sys v0.61.2
+   Compiling syn v3.0.10
+   Compiling tempfile v3.27.0
+   Compiling thiserror-impl v2.0.21
+   Compiling thiserror v2.0.21
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+error[E0432]: unresolved imports `jotter_document_core::BlockKind`, `jotter_document_core::Document`
+ --> crates\document-core\tests\blocks.rs:4:28
+  |
+4 | use jotter_document_core::{BlockKind, Document};
+  |                            ^^^^^^^^^  ^^^^^^^^ no `Document` in the root
+  |                            |
+  |                            no `BlockKind` in the root
+
+error[E0432]: unresolved imports `jotter_document_core::BlockKind`, `jotter_document_core::Document`, `jotter_document_core::DocumentError`
+ --> crates\document-core\tests\editing.rs:4:28
+  |
+4 | use jotter_document_core::{BlockKind, Document, DocumentError};
+  |                            ^^^^^^^^^  ^^^^^^^^  ^^^^^^^^^^^^^ no `DocumentError` in the root
+  |                            |          |
+  |                            |          no `Document` in the root
+  |                            no `BlockKind` in the root
+
+error[E0432]: unresolved imports `jotter_document_core::Bom`, `jotter_document_core::Document`, `jotter_document_core::DocumentError`, `jotter_document_core::LineEnding`
+ --> crates\document-core\tests\round_trip.rs:4:28
+  |
+4 | use jotter_document_core::{Bom, Document, DocumentError, LineEnding};
+  |                            ^^^  ^^^^^^^^  ^^^^^^^^^^^^^  ^^^^^^^^^^ no `LineEnding` in the root
+  |                            |    |         |
+  |                            |    |         no `DocumentError` in the root
+  |                            |    no `Document` in the root
+  |                            no `Bom` in the root
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `jotter-document-core` (test "round_trip") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jotter-document-core` (test "editing") due to 1 previous error
+error: could not compile `jotter-document-core` (test "blocks") due to 1 previous error

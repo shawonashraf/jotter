@@ -28,8 +28,9 @@ parity.
 | Editing | Source mode | unimplemented | Phase 3 |
 | Editing | Find / replace | unimplemented | Phase 3 |
 | Editing | Read-only / focus / typewriter | unimplemented | Phase 3 |
-| Structures | Front matter / raw HTML / footnotes / math | unimplemented | Phase 2 spans, Phase 3 editing |
-| Structures | Tables / code fences / nested blocks | unimplemented | Phase 2 spans |
+| Structures | Front matter / raw HTML / footnotes / math | candidate-only | Exact source spans in `document-core`; no Typora capture |
+| Structures | Tables / code fences / nested blocks | candidate-only | Exact source spans in `document-core`; no Typora capture |
+| Files | Byte-preserving document model | candidate-only | `document-core`: no-op round-trip, CRLF/BOM/Unicode, block patch |
 | Extensions | Diagrams / TOC / alerts | unimplemented | Later milestone |
 | Extensions | Highlight / super / subscript / emoji | unimplemented | Later milestone |
 | Writing aids | Word count / outline / status bar | unimplemented | Later milestone |
