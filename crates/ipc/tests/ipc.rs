@@ -110,6 +110,26 @@ fn open_file_outside_allowed_root_is_rejected() {
 }
 
 #[test]
+fn allowed_roots_can_be_extended() {
+    let temp = tempfile::tempdir().unwrap();
+    let selected = tempfile::tempdir().unwrap();
+    let path = selected.path().join("chosen.md");
+    std::fs::write(&path, "chosen\n").unwrap();
+    let mut router = IpcRouter::new(vec![temp.path().to_path_buf()]);
+    let message = json!({
+        "v": 1,
+        "id": 40,
+        "type": "open_file",
+        "payload": {"path": path}
+    });
+    assert!(router.handle_bytes(&encode(message.clone())).is_err());
+
+    router.add_allowed_root(selected.path().to_path_buf());
+    let response = router.handle_bytes(&encode(message)).unwrap();
+    assert_eq!(response.result, ResponseResult::Accepted);
+}
+
+#[test]
 fn sensitive_paths_are_rejected() {
     let temp = tempfile::tempdir().unwrap();
     let ssh = temp.path().join(".ssh");

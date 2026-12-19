@@ -1,0 +1,24 @@
+   Compiling jotter-ipc v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\ipc)
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+error[E0599]: no method named `add_allowed_root` found for struct `IpcRouter` in the current scope
+   --> crates\ipc\tests\ipc.rs:127:12
+    |
+127 |     router.add_allowed_root(selected.path().to_path_buf());
+    |            ^^^^^^^^^^^^^^^^ method not found in `IpcRouter`
+
+error[E0599]: no method named `add_allowed_root` found for struct `FileService` in the current scope
+  --> crates\file-service\tests\file_service.rs:64:13
+   |
+64 |     service.add_allowed_root(selected.path().to_path_buf());
+   |             ^^^^^^^^^^^^^^^^
+   |
+help: there is a method `allowed_roots` with a similar name, but with different arguments
+  --> crates\file-service\src\service.rs:60:5
+   |
+60 |     pub fn allowed_roots(&self) -> &[PathBuf] {
+   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+For more information about this error, try `rustc --explain E0599`.
+error: could not compile `jotter-ipc` (test "ipc") due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jotter-file-service` (test "file_service") due to 1 previous error

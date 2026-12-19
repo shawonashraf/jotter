@@ -50,6 +50,24 @@ fn read_outside_allowed_root_is_rejected() {
 }
 
 #[test]
+fn allowed_roots_can_be_extended_for_user_selected_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let selected = tempfile::tempdir().unwrap();
+    let path = selected.path().join("chosen.md");
+    fs::write(&path, "chosen\n").unwrap();
+    let mut service = service(temp.path());
+    assert!(matches!(
+        service.read(&path),
+        Err(FileError::OutsideAllowedRoots { .. })
+    ));
+
+    service.add_allowed_root(selected.path().to_path_buf());
+    let loaded = service.read(&path).unwrap();
+
+    assert_eq!(loaded.document.as_str(), "chosen\n");
+}
+
+#[test]
 fn sensitive_paths_are_rejected_even_inside_an_allowed_root() {
     let temp = tempfile::tempdir().unwrap();
     let ssh = temp.path().join(".ssh");

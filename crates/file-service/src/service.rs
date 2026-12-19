@@ -61,6 +61,15 @@ impl FileService {
         &self.roots
     }
 
+    /// Add a user-approved directory (for example the parent of a file chosen
+    /// in a native open dialog) to the scoped allowlist.
+    pub fn add_allowed_root(&mut self, root: PathBuf) {
+        let canonical = self.fs.canonicalize(&root).unwrap_or(root);
+        if !self.roots.iter().any(|existing| existing == &canonical) {
+            self.roots.push(canonical);
+        }
+    }
+
     pub fn read(&mut self, path: &Path) -> Result<LoadedFile, FileError> {
         let path = self.resolve_existing(path)?;
         let bytes = self.fs.read(&path).map_err(|source| io_error(&path, source))?;

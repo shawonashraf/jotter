@@ -35,6 +35,15 @@ impl IpcRouter {
         self
     }
 
+    /// Add a user-approved directory to the IPC path allowlist.
+    pub fn add_allowed_root(&mut self, root: PathBuf) {
+        let canonical = fs::canonicalize(&root).unwrap_or(root);
+        let canonical = strip_verbatim_prefix(canonical);
+        if !self.allowed_roots.iter().any(|existing| existing == &canonical) {
+            self.allowed_roots.push(canonical);
+        }
+    }
+
     pub fn max_bytes(&self) -> usize {
         self.max_bytes
     }
