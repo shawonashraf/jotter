@@ -85,12 +85,13 @@ impl<'a> Parser<'a> {
                 continue;
             }
 
-            if self.allow_front_matter && index == 0 {
-                if let Some((block, next)) = self.try_front_matter(index, end) {
-                    blocks.push(block);
-                    index = next;
-                    continue;
-                }
+            if self.allow_front_matter
+                && index == 0
+                && let Some((block, next)) = self.try_front_matter(index, end)
+            {
+                blocks.push(block);
+                index = next;
+                continue;
             }
 
             if let Some((block, next)) = self.try_fence(index, end) {
@@ -489,10 +490,10 @@ impl<'a> Parser<'a> {
     ) -> Vec<Block> {
         let mut item_starts = Vec::new();
         for line in start..end {
-            if let Some(marker) = list_marker(self.text(line)) {
-                if marker.indent <= base_indent {
-                    item_starts.push(line);
-                }
+            if let Some(marker) = list_marker(self.text(line))
+                && marker.indent <= base_indent
+            {
+                item_starts.push(line);
             }
         }
         if item_starts.is_empty() {
@@ -993,10 +994,10 @@ fn html_rule(text: &str) -> Option<HtmlRule> {
         return Some(HtmlRule { end: HtmlEnd::Token(">") });
     }
 
-    if let Some(tag) = html_block_tag(trimmed) {
-        if is_block_level_tag(tag) {
-            return Some(HtmlRule { end: HtmlEnd::Blank });
-        }
+    if let Some(tag) = html_block_tag(trimmed)
+        && is_block_level_tag(tag)
+    {
+        return Some(HtmlRule { end: HtmlEnd::Blank });
     }
 
     if is_complete_tag_line(trimmed) {

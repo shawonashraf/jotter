@@ -113,7 +113,8 @@ impl IpcRouter {
         }
     }
 
-    fn validate_path(&self, path: &Path) -> Result<(), IpcError> {
+    /// Validate a path against the current allowlist and sensitive-path rules.
+    pub fn validate_path(&self, path: &Path) -> Result<(), IpcError> {
         let allowed = self
             .resolve_candidate(path)
             .is_some_and(|candidate| {
@@ -163,10 +164,10 @@ fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
     #[cfg(windows)]
     {
         let text = path.to_string_lossy();
-        if let Some(rest) = text.strip_prefix(r"\\?\") {
-            if !rest.starts_with("UNC\\") {
-                return PathBuf::from(rest);
-            }
+        if let Some(rest) = text.strip_prefix(r"\\?\")
+            && !rest.starts_with("UNC\\")
+        {
+            return PathBuf::from(rest);
         }
     }
     path

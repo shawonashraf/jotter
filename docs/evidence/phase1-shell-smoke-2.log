@@ -1,0 +1,4 @@
+AfterWait pid=40540 responding=True handle=27396994 title=[jotter]
+CloseMainWindow=True
+WaitForExit=True
+HasExited=True ExitCode=0

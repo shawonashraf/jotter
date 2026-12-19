@@ -13,7 +13,7 @@ parity.
 
 | Area | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| Files | Open / save / save-as | candidate-only | `file-service` API; native UI not yet built |
+| Files | Open / save / save-as | candidate-only | `file-service` + native dialogs; host gate open |
 | Files | Atomic writes | candidate-only | Temp + sync + rename; failure-injection test |
 | Files | External-change detection | candidate-only | Content-hash stamps; conflict/deleted results |
 | Files | Recent files | candidate-only | Deduplicated, capped, JSON persistence |
@@ -25,7 +25,7 @@ parity.
 | Editing | IME composition | unimplemented | Phase 1/3; real IME required |
 | Editing | Grapheme-safe movement | unimplemented | Phase 3 |
 | Editing | Clipboard / smart paste | unimplemented | Phase 3 |
-| Editing | Source mode | unimplemented | Phase 3 |
+| Editing | Source mode | candidate-only | Textarea source over Rust canonical bytes; no Typora capture |
 | Editing | Find / replace | unimplemented | Phase 3 |
 | Editing | Read-only / focus / typewriter | unimplemented | Phase 3 |
 | Structures | Front matter / raw HTML / footnotes / math | candidate-only | Exact source spans in `document-core`; no Typora capture |
@@ -37,8 +37,8 @@ parity.
 | Appearance | Typora 1 CSS runtime loading | candidate-only | Original CSS bytes preserved; no reference computed styles |
 | Appearance | Light / dark / auto | candidate-only | Deterministic selection API; OS appearance wiring pending |
 | Appearance | User CSS cascade order | candidate-only | basic → theme → base.user.css → theme.user.css test |
-| Windowing | Native menus / dialogs | unimplemented | Phase 1 candidate |
-| Windowing | DPI scaling / clean exit | unimplemented | Phase 1 gate |
+| Windowing | Native menus / dialogs | candidate-only | Tauri menus, rfd dialogs, separate windows; pixel/input gate open |
+| Windowing | DPI scaling / clean exit | candidate-only | Clean-exit smoke passed; DPI scaling unverified |
 | Export | Themed HTML / HTML without styles | candidate-only | Dedicated renderer; no editing DOM; no reference export capture |
 | Export | PDF / image | unimplemented | Phase 5; needs native renderer |
 | Export | YAML export settings opt-in | candidate-only | Disabled by default; ignored keys reported |

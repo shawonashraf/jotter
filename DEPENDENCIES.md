@@ -14,6 +14,9 @@ resources, built-in themes, fonts, or installers are dependencies.
 | serde | 1.x | MIT OR Apache-2.0 | IPC/settings serialization | Preserve notices |
 | serde_json | 1.x | MIT OR Apache-2.0 | IPC/settings JSON | Preserve notices |
 | sha2 | 0.10 | MIT OR Apache-2.0 | Content fingerprints for external-change detection | Preserve notices |
+| tauri | 2.x (resolved 2.13.1) | Apache-2.0 OR MIT | Native shell, windows, menus, WebView | Preserve notices |
+| tauri-build | 2.x (resolved 2.8.1) | Apache-2.0 OR MIT | Build-time code generation | Preserve notices |
+| rfd | 0.15 | MIT | Native open/save/folder dialogs | Preserve notices |
 | thiserror | 2.x | MIT OR Apache-2.0 | Error types | Preserve notices |
 
 ## Development dependencies

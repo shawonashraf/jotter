@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>jotter</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header id="toolbar">
+      <button id="open" type="button">Open</button>
+      <button id="save" type="button">Save</button>
+      <button id="save-as" type="button">Save As</button>
+      <button id="export" type="button">Export HTML</button>
+      <button id="toggle-preview" type="button">Toggle Preview</button>
+      <span id="status">Untitled</span>
+    </header>
+    <main id="panes">
+      <textarea id="editor" aria-label="Markdown source" spellcheck="false"></textarea>
+      <iframe id="preview" title="Rendered preview" sandbox=""></iframe>
+    </main>
+    <script src="app.js"></script>
+  </body>
+</html>

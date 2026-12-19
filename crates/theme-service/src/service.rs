@@ -44,7 +44,7 @@ impl ThemeSelection {
     }
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum CssRole {
     Basic,
     Theme,
@@ -52,14 +52,14 @@ pub enum CssRole {
     ThemeUser,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CssEntry {
     pub role: CssRole,
     pub path: Option<PathBuf>,
     pub css: String,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum ResourceStatus {
     Ok,
     Missing,
@@ -67,7 +67,7 @@ pub enum ResourceStatus {
     Data,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ResourceReport {
     pub url: String,
     pub resolved: Option<PathBuf>,
@@ -76,7 +76,7 @@ pub struct ResourceReport {
 
 pub type BlockedResource = ResourceReport;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThemeBundle {
     pub name: String,
     pub entries: Vec<CssEntry>,
@@ -84,7 +84,7 @@ pub struct ThemeBundle {
     pub blocked: Vec<BlockedResource>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ThemeInfo {
     pub name: String,
     pub path: PathBuf,

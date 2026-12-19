@@ -1,0 +1,208 @@
+   Compiling jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+   Compiling jotter-theme-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\theme-service)
+   Compiling jotter-ipc v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\ipc)
+   Compiling jotter-export-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\export-service)
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+   Compiling jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 7.36s
+     Running unittests src\lib.rs (target\debug\deps\jotter-11633a170e737a56.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\main.rs (target\debug\deps\jotter-352b9d1c5542cdf4.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\shell_text.rs (target\debug\deps\shell_text-76e029613220a1a1.exe)
+
+running 3 tests
+test editor_round_trip_without_bom_does_not_add_one ... ok
+test editor_round_trip_preserves_crlf_and_bom ... ok
+test normalizes_editor_text_to_the_document_line_ending ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\jotter_document_core-8afa15bed7d49618.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\blocks.rs (target\debug\deps\blocks-cb04e6ef009cf0c8.exe)
+
+running 11 tests
+test fenced_code_span_includes_info_and_closing_fence ... ok
+test front_matter_span_includes_both_delimiters ... ok
+test footnote_span_includes_indented_continuation ... ok
+test math_span_covers_both_delimiters ... ok
+test table_span_includes_header_delimiter_and_rows ... ok
+test task_list_span_and_task_count_are_exact ... ok
+test raw_html_span_covers_the_whole_block ... ok
+test setext_headings_include_their_underline ... ok
+test toc_and_thematic_break_are_distinct_blocks ... ok
+test nested_quote_and_list_keep_exact_outer_and_inner_spans ... ok
+test every_block_span_is_on_a_utf8_boundary_and_covers_the_source ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\editing.rs (target\debug\deps\editing-97f4c525735f6fdf.exe)
+
+running 7 tests
+test invalid_block_index_is_an_error_and_does_not_mutate ... ok
+test replacement_rejects_malformed_control_bytes ... ok
+test replacement_at_eof_without_final_newline_does_not_add_one ... ok
+test replacing_a_block_with_multiple_lines_reparses_the_document ... ok
+test replacing_a_block_in_crlf_document_uses_crlf ... ok
+test editing_one_block_changes_only_that_blocks_bytes ... ok
+test untouched_blocks_keep_exact_bytes_after_an_edit ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\round_trip.rs (target\debug\deps\round_trip-bf956e8e31875726.exe)
+
+running 7 tests
+test empty_document_has_no_blocks_and_round_trips ... ok
+test malformed_utf8_is_rejected_by_policy ... ok
+test bom_is_preserved_and_not_part_of_editable_source ... ok
+test crlf_line_endings_are_preserved ... ok
+test missing_final_newline_is_preserved ... ok
+test unicode_text_and_emoji_survive_untouched ... ok
+test unchanged_documents_are_byte_identical_after_parse_and_serialization ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\jotter_export_service-246188272e1f3654.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\export.rs (target\debug\deps\export-f6e8e908a19a83c2.exe)
+
+running 10 tests
+test front_matter_is_not_rendered_as_document_content ... ok
+test yaml_export_settings_are_ignored_by_default ... ok
+test active_content_is_removed_and_recorded ... ok
+test yaml_export_settings_can_be_explicitly_enabled ... ok
+test export_does_not_mutate_the_markdown_source ... ok
+test structures_render_through_the_dedicated_export_document ... ok
+test remote_resources_are_blocked_by_default_in_standalone_export ... ok
+test html_without_styles_ignores_theme_css ... ok
+test themed_html_contains_theme_css_and_clean_rendered_content ... ok
+test standalone_export_embeds_local_images_and_fonts ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\jotter_file_service-7f81331e79877688.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\file_service.rs (target\debug\deps\file_service-54575b40eee89faf.exe)
+
+running 12 tests
+test metadata_and_stamp_are_exposed_for_external_checks ... ok
+test external_change_check_distinguishes_unchanged_modified_and_deleted ... ok
+test read_returns_document_stamp_and_recent_entry ... ok
+test read_outside_allowed_root_is_rejected ... ok
+test sensitive_paths_are_rejected_even_inside_an_allowed_root ... ok
+test allowed_roots_can_be_extended_for_user_selected_files ... ok
+test saving_after_external_delete_reports_deleted ... ok
+test save_as_writes_a_new_file_and_updates_recents ... ok
+test stale_save_returns_conflict_and_does_not_overwrite ... ok
+test failed_atomic_save_preserves_the_previous_file ... ok
+test save_is_atomic_and_round_trips_bytes ... ok
+test recents_deduplicate_cap_and_persist ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running unittests src\lib.rs (target\debug\deps\jotter_ipc-3c2271ec852618c6.exe)
+
+running 1 test
+test router::tests::router_defaults_to_one_mib_limit ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\ipc.rs (target\debug\deps\ipc-41b120854658121b.exe)
+
+running 15 tests
+test request_enum_and_response_round_trip_through_json ... ok
+test error_codes_are_stable_for_reporting ... ok
+test duplicate_id_is_rejected_so_valid_ipc_arrives_once ... ok
+test malformed_json_is_rejected ... ok
+test path_traversal_is_rejected ... ok
+test oversized_message_is_rejected_before_parsing ... ok
+test missing_required_payload_field_is_a_schema_error ... ok
+test open_file_inside_allowed_root_is_accepted ... ok
+test unknown_message_type_is_a_schema_error ... ok
+test valid_ping_returns_pong_with_same_id ... ok
+test unsupported_version_is_rejected ... ok
+test sensitive_paths_are_rejected ... ok
+test invalid_request_does_not_consume_the_id ... ok
+test allowed_roots_can_be_extended ... ok
+test open_file_outside_allowed_root_is_rejected ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running unittests src\lib.rs (target\debug\deps\jotter_theme_service-2ef5767b4963b07a.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\theme_service.rs (target\debug\deps\theme_service-00dde5a40fd93cf1.exe)
+
+running 9 tests
+test light_dark_and_auto_selection_resolve_the_theme_name ... ok
+test missing_theme_is_an_error ... ok
+test theme_name_traversal_is_rejected ... ok
+test load_for_appearance_uses_the_resolved_theme ... ok
+test missing_user_css_is_skipped ... ok
+test remote_resources_are_blocked_by_default_and_logged ... ok
+test relative_resources_are_resolved_without_rewriting_css ... ok
+test loads_cascade_in_typora_order_with_original_bytes ... ok
+test discovers_themes_sorted_and_ignores_user_css ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests jotter
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_document_core
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_export_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_file_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_ipc
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+   Doc-tests jotter_theme_service
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+

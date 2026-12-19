@@ -1,0 +1,12 @@
+   Compiling getrandom v0.4.4
+   Compiling uuid v1.29.3
+   Compiling cfb v0.14.0
+   Compiling schemars v0.8.22
+   Compiling infer v0.22.0
+   Compiling tauri-utils v2.11.1
+   Compiling tauri-build v2.8.1
+   Compiling tauri-codegen v2.8.1
+   Compiling tauri v2.13.1
+   Compiling jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+   Compiling tauri-macros v2.8.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 23.01s

@@ -4,7 +4,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use jotter_document_core::Document;
-use serde_json;
 
 use crate::error::FileError;
 use crate::fs::{FileSystem, RealFileSystem};

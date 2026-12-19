@@ -33,7 +33,7 @@ fn read_returns_document_stamp_and_recent_entry() {
     assert_eq!(loaded.document.to_bytes(), fixture_bytes("basic.md"));
     assert_eq!(loaded.stamp.len, fixture_bytes("basic.md").len() as u64);
     assert_eq!(loaded.stamp.sha256, FileStamp::hash_bytes(&fixture_bytes("basic.md")));
-    assert_eq!(service.recent_files(), &[path.clone()]);
+    assert_eq!(service.recent_files(), std::slice::from_ref(&path));
 }
 
 #[test]
@@ -184,7 +184,7 @@ impl FileSystem for FailingRenameFs {
     }
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
         if self.fail.load(Ordering::SeqCst) {
-            return Err(io::Error::new(io::ErrorKind::Other, "injected rename failure"));
+            return Err(io::Error::other("injected rename failure"));
         }
         self.inner.rename(from, to)
     }

@@ -1,0 +1,7 @@
+    Checking jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+    Checking jotter-theme-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\theme-service)
+    Checking jotter-ipc v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\ipc)
+    Checking jotter-export-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\export-service)
+    Checking jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+    Checking jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.40s

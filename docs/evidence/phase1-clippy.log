@@ -1,0 +1,209 @@
+   Compiling getrandom v0.4.4
+    Checking jotter-document-core v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\document-core)
+    Checking fastrand v2.5.0
+    Checking jotter-theme-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\theme-service)
+    Checking jotter-ipc v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\ipc)
+   Compiling uuid v1.29.3
+    Checking tempfile v3.27.0
+warning: this `if` statement can be collapsed
+  --> crates\document-core\src\parser.rs:88:13
+   |
+88 | /             if self.allow_front_matter && index == 0 {
+89 | |                 if let Some((block, next)) = self.try_front_matter(index, end) {
+90 | |                     blocks.push(block);
+91 | |                     index = next;
+...  |
+94 | |             }
+   | |_____________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+88 ~             if self.allow_front_matter && index == 0
+89 ~                 && let Some((block, next)) = self.try_front_matter(index, end) {
+90 |                     blocks.push(block);
+91 |                     index = next;
+92 |                     continue;
+93 ~                 }
+   |
+
+warning: this `if` statement can be collapsed
+   --> crates\document-core\src\parser.rs:492:13
+    |
+492 | /             if let Some(marker) = list_marker(self.text(line)) {
+493 | |                 if marker.indent <= base_indent {
+494 | |                     item_starts.push(line);
+495 | |                 }
+496 | |             }
+    | |_____________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+    |
+492 ~             if let Some(marker) = list_marker(self.text(line))
+493 ~                 && marker.indent <= base_indent {
+494 |                     item_starts.push(line);
+495 ~                 }
+    |
+
+warning: this `if` statement can be collapsed
+    --> crates\document-core\src\parser.rs:996:5
+     |
+ 996 | /     if let Some(tag) = html_block_tag(trimmed) {
+ 997 | |         if is_block_level_tag(tag) {
+ 998 | |             return Some(HtmlRule { end: HtmlEnd::Blank });
+ 999 | |         }
+1000 | |     }
+     | |_____^
+     |
+     = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+help: collapse nested if block
+     |
+ 996 ~     if let Some(tag) = html_block_tag(trimmed)
+ 997 ~         && is_block_level_tag(tag) {
+ 998 |             return Some(HtmlRule { end: HtmlEnd::Blank });
+ 999 ~         }
+     |
+
+warning: `jotter-document-core` (lib) generated 3 warnings (run `cargo clippy --fix --lib -p jotter-document-core -- ` to apply 3 suggestions)
+    Checking jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+warning: this `if` statement can be collapsed
+  --> crates\theme-service\src\css.rs:38:9
+   |
+38 | /         if let Some(quote) = rest.chars().next().filter(|c| *c == '\'' || *c == '"') {
+39 | |             if let Some(end) = rest[1..].find(quote) {
+40 | |                 let url = &rest[1..1 + end];
+41 | |                 if !url.is_empty() {
+...  |
+47 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+38 ~         if let Some(quote) = rest.chars().next().filter(|c| *c == '\'' || *c == '"')
+39 ~             && let Some(end) = rest[1..].find(quote) {
+40 |                 let url = &rest[1..1 + end];
+...
+45 |                 continue;
+46 ~             }
+   |
+
+warning: this `if` statement can be collapsed
+   --> crates\ipc\src\router.rs:167:9
+    |
+167 | /         if let Some(rest) = text.strip_prefix(r"\\?\") {
+168 | |             if !rest.starts_with("UNC\\") {
+169 | |                 return PathBuf::from(rest);
+170 | |             }
+171 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+167 ~         if let Some(rest) = text.strip_prefix(r"\\?\")
+168 ~             && !rest.starts_with("UNC\\") {
+169 |                 return PathBuf::from(rest);
+170 ~             }
+    |
+
+warning: `jotter-theme-service` (lib) generated 1 warning (run `cargo clippy --fix --lib -p jotter-theme-service -- ` to apply 1 suggestion)
+    Checking jotter-export-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\export-service)
+warning: this import is redundant
+ --> crates\file-service\src\service.rs:7:1
+  |
+7 | use serde_json;
+  | ^^^^^^^^^^^^^^^ help: remove it entirely
+  |
+  = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#single_component_path_imports
+  = note: `#[warn(clippy::single_component_path_imports)]` on by default
+
+warning: `jotter-ipc` (lib) generated 1 warning (run `cargo clippy --fix --lib -p jotter-ipc -- ` to apply 1 suggestion)
+   Compiling cfb v0.14.0
+   Compiling schemars v0.8.22
+warning: this `if` statement can be collapsed
+  --> crates\file-service\src\fs.rs:74:9
+   |
+74 | /         if let Some(rest) = text.strip_prefix(r"\\?\") {
+75 | |             if !rest.starts_with("UNC\\") {
+76 | |                 return PathBuf::from(rest);
+77 | |             }
+78 | |         }
+   | |_________^
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+   = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+   |
+74 ~         if let Some(rest) = text.strip_prefix(r"\\?\")
+75 ~             && !rest.starts_with("UNC\\") {
+76 |                 return PathBuf::from(rest);
+77 ~             }
+   |
+
+warning: `jotter-file-service` (lib) generated 2 warnings (run `cargo clippy --fix --lib -p jotter-file-service -- ` to apply 2 suggestions)
+warning: this `if` statement can be collapsed
+   --> crates\export-service\src\html.rs:193:9
+    |
+193 | /         if html.as_bytes()[index] == b'<' {
+194 | |             if let Some(end) = find_tag_end(html, index) {
+195 | |                 let raw = &html[index..=end];
+196 | |                 if let Some(mut tag) = parse_tag(raw) {
+...   |
+205 | |         }
+    | |_________^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#collapsible_if
+    = note: `#[warn(clippy::collapsible_if)]` on by default
+help: collapse nested if block
+    |
+193 ~         if html.as_bytes()[index] == b'<'
+194 ~             && let Some(end) = find_tag_end(html, index) {
+195 |                 let raw = &html[index..=end];
+...
+203 |                 continue;
+204 ~             }
+    |
+
+warning: `jotter-export-service` (lib) generated 1 warning (run `cargo clippy --fix --lib -p jotter-export-service -- ` to apply 1 suggestion)
+warning: unnecessary use of `clone` to create a slice from a reference
+  --> crates\file-service\tests\file_service.rs:36:40
+   |
+36 |     assert_eq!(service.recent_files(), &[path.clone()]);
+   |                                        ^^^^^^^^^^^^^^^ help: try: `std::slice::from_ref(&path)`
+   |
+   = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#cloned_ref_to_slice_refs
+   = note: `#[warn(clippy::cloned_ref_to_slice_refs)]` on by default
+
+warning: this can be `std::io::Error::other(_)`
+   --> crates\file-service\tests\file_service.rs:187:24
+    |
+187 |             return Err(io::Error::new(io::ErrorKind::Other, "injected rename failure"));
+    |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+    |
+    = help: for further information visit https://rust-lang.github.io/rust-clippy/rust-1.99.0/index.html#io_other_error
+    = note: `#[warn(clippy::io_other_error)]` on by default
+help: use `std::io::Error::other`
+    |
+187 -             return Err(io::Error::new(io::ErrorKind::Other, "injected rename failure"));
+187 +             return Err(io::Error::other("injected rename failure"));
+    |
+
+warning: `jotter-export-service` (lib test) generated 1 warning (1 duplicate)
+warning: `jotter-document-core` (lib test) generated 3 warnings (3 duplicates)
+warning: `jotter-file-service` (lib test) generated 2 warnings (2 duplicates)
+warning: `jotter-file-service` (test "file_service") generated 2 warnings (run `cargo clippy --fix --test "file_service" -p jotter-file-service -- ` to apply 2 suggestions)
+warning: `jotter-theme-service` (lib test) generated 1 warning (1 duplicate)
+warning: `jotter-ipc` (lib test) generated 1 warning (1 duplicate)
+   Compiling infer v0.22.0
+   Compiling tauri-utils v2.11.1
+   Compiling tauri-codegen v2.8.1
+   Compiling tauri-build v2.8.1
+   Compiling tauri v2.13.1
+   Compiling jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+   Compiling tauri-macros v2.8.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 12.00s

@@ -1,0 +1,9 @@
+    Checking webview2-com-sys v0.39.1
+    Checking tao v0.38.0
+   Compiling jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+    Checking webview2-com v0.39.1
+    Checking tauri-runtime v2.13.1
+    Checking wry v0.58.2
+    Checking tauri-runtime-wry v2.14.0
+    Checking tauri v2.13.1
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 7.50s

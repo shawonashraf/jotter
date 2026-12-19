@@ -190,18 +190,18 @@ pub(crate) fn map_tags(html: &str, mut transform: impl FnMut(&mut Tag)) -> Strin
     let mut index = 0;
 
     while index < html.len() {
-        if html.as_bytes()[index] == b'<' {
-            if let Some(end) = find_tag_end(html, index) {
-                let raw = &html[index..=end];
-                if let Some(mut tag) = parse_tag(raw) {
-                    transform(&mut tag);
-                    out.push_str(&render_tag(&tag));
-                } else {
-                    out.push_str(raw);
-                }
-                index = end + 1;
-                continue;
+        if html.as_bytes()[index] == b'<'
+            && let Some(end) = find_tag_end(html, index)
+        {
+            let raw = &html[index..=end];
+            if let Some(mut tag) = parse_tag(raw) {
+                transform(&mut tag);
+                out.push_str(&render_tag(&tag));
+            } else {
+                out.push_str(raw);
             }
+            index = end + 1;
+            continue;
         }
         let character = html[index..].chars().next().unwrap();
         out.push(character);

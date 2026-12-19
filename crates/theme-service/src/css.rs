@@ -35,15 +35,15 @@ pub(crate) fn extract_urls(css: &str) -> Vec<String> {
     while let Some(found) = lower[index..].find("@import") {
         let after = index + found + "@import".len();
         let rest = css[after..].trim_start();
-        if let Some(quote) = rest.chars().next().filter(|c| *c == '\'' || *c == '"') {
-            if let Some(end) = rest[1..].find(quote) {
-                let url = &rest[1..1 + end];
-                if !url.is_empty() {
-                    urls.push(url.to_string());
-                }
-                index = after + 1 + end + 1;
-                continue;
+        if let Some(quote) = rest.chars().next().filter(|c| *c == '\'' || *c == '"')
+            && let Some(end) = rest[1..].find(quote)
+        {
+            let url = &rest[1..1 + end];
+            if !url.is_empty() {
+                urls.push(url.to_string());
             }
+            index = after + 1 + end + 1;
+            continue;
         }
         index = after;
     }

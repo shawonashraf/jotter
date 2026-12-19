@@ -1,0 +1,11 @@
+   Compiling jotter v0.1.0 (C:\Users\Shawon\Projects\jotter)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.56s
+     Running tests\shell_text.rs (target\debug\deps\shell_text-88bf416c47efceb7.exe)
+
+running 3 tests
+test normalizes_editor_text_to_the_document_line_ending ... ok
+test editor_round_trip_without_bom_does_not_add_one ... ok
+test editor_round_trip_preserves_crlf_and_bom ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
