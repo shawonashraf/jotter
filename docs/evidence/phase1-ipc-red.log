@@ -1,0 +1,22 @@
+   Compiling jotter-ipc v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\ipc)
+error[E0432]: unresolved imports `jotter_ipc::ExportFormat`, `jotter_ipc::IpcError`, `jotter_ipc::IpcRequest`, `jotter_ipc::IpcResponse`, `jotter_ipc::IpcRouter`, `jotter_ipc::ResponseResult`
+ --> crates\ipc\tests\ipc.rs:3:18
+  |
+3 | use jotter_ipc::{ExportFormat, IpcError, IpcRequest, IpcResponse, IpcRouter, ResponseResult};
+  |                  ^^^^^^^^^^^^  ^^^^^^^^  ^^^^^^^^^^  ^^^^^^^^^^^  ^^^^^^^^^  ^^^^^^^^^^^^^^ no `ResponseResult` in the root
+  |                  |             |         |           |            |
+  |                  |             |         |           |            no `IpcRouter` in the root
+  |                  |             |         |           no `IpcResponse` in the root
+  |                  |             |         no `IpcRequest` in the root
+  |                  |             no `IpcError` in the root
+  |                  no `ExportFormat` in the root
+
+error[E0425]: cannot find type `IpcMessage` in crate `jotter_ipc`
+   --> crates\ipc\tests\ipc.rs:202:30
+    |
+202 |     let decoded: jotter_ipc::IpcMessage = serde_json::from_value(message).unwrap();
+    |                              ^^^^^^^^^^ not found in `jotter_ipc`
+
+Some errors have detailed explanations: E0425, E0432.
+For more information about an error, try `rustc --explain E0425`.
+error: could not compile `jotter-ipc` (test "ipc") due to 2 previous errors

@@ -45,6 +45,7 @@ parity.
 | Later formats | Pandoc / Word / RTF / LaTeX | unimplemented | Feature-flagged later |
 | Quality | Performance / memory / accessibility | unimplemented | Phase 6 |
 | Quality | Dependency / installer audit | unimplemented | Phase 6 |
+| Windowing | IPC validation | candidate-only | Versioned schema, 1 MiB default limit, path allowlist, duplicate-id suppression |
 
 ## Reference captures
 
