@@ -1,0 +1,20 @@
+   Compiling memchr v2.8.4
+   Compiling serde_derive v1.0.230
+   Compiling serde_json v1.0.157
+   Compiling serde v1.0.230
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+error[E0432]: unresolved imports `jotter_file_service::ExternalChange`, `jotter_file_service::FileError`, `jotter_file_service::FileMetadata`, `jotter_file_service::FileService`, `jotter_file_service::FileSystem`, `jotter_file_service::FileStamp`, `jotter_file_service::RealFileSystem`
+  --> crates\file-service\tests\file_service.rs:10:5
+   |
+10 |     ExternalChange, FileError, FileMetadata, FileService, FileSystem, FileStamp, RealFileSystem,
+   |     ^^^^^^^^^^^^^^  ^^^^^^^^^  ^^^^^^^^^^^^  ^^^^^^^^^^^  ^^^^^^^^^^  ^^^^^^^^^  ^^^^^^^^^^^^^^ no `RealFileSystem` in the root
+   |     |               |          |             |            |           |
+   |     |               |          |             |            |           no `FileStamp` in the root
+   |     |               |          |             |            no `FileSystem` in the root
+   |     |               |          |             no `FileService` in the root
+   |     |               |          no `FileMetadata` in the root
+   |     |               no `FileError` in the root
+   |     no `ExternalChange` in the root
+
+For more information about this error, try `rustc --explain E0432`.
+error: could not compile `jotter-file-service` (test "file_service") due to 1 previous error

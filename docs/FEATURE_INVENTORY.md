@@ -13,10 +13,10 @@ parity.
 
 | Area | Feature | Status | Evidence / notes |
 |---|---|---|---|
-| Files | Open / save / save-as | unimplemented | Phase 1 vertical slice |
-| Files | Atomic writes | unimplemented | Phase 2 file-service |
-| Files | External-change detection | unimplemented | Phase 2 file-service |
-| Files | Recent files | unimplemented | Phase 2 file-service |
+| Files | Open / save / save-as | candidate-only | `file-service` API; native UI not yet built |
+| Files | Atomic writes | candidate-only | Temp + sync + rename; failure-injection test |
+| Files | External-change detection | candidate-only | Content-hash stamps; conflict/deleted results |
+| Files | Recent files | candidate-only | Deduplicated, capped, JSON persistence |
 | Files | File tree / deleted-file handling | unimplemented | Later milestone |
 | Editing | Inline mark hiding/revealing | unimplemented | Phase 3; needs reference pack |
 | Editing | Block shortcuts | unimplemented | Phase 3 |

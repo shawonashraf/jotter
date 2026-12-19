@@ -1,0 +1,17 @@
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+error[E0618]: expected function, found `FileService`
+   --> crates\file-service\tests\file_service.rs:245:24
+    |
+ 20 | fn service(root: &Path) -> FileService {
+    | -------------------------------------- this function of the same name is available here, but it's shadowed by the local binding
+...
+230 |     let mut service = service(temp.path());
+    |         ----------- `service` has type `FileService`
+...
+245 |     let mut reloaded = service(temp.path());
+    |                        ^^^^^^^-------------
+    |                        |
+    |                        call expression requires function
+
+For more information about this error, try `rustc --explain E0618`.
+error: could not compile `jotter-file-service` (test "file_service") due to 1 previous error

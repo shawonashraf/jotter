@@ -1,0 +1,270 @@
+use std::fs;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::SystemTime;
+
+use jotter_document_core::Document;
+use jotter_file_service::{
+    ExternalChange, FileError, FileMetadata, FileService, FileSystem, FileStamp, RealFileSystem,
+};
+
+fn fixture_bytes(name: &str) -> Vec<u8> {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name);
+    fs::read(path).unwrap()
+}
+
+fn service(root: &Path) -> FileService {
+    FileService::with_real_fs(vec![root.to_path_buf()], 10)
+}
+
+#[test]
+fn read_returns_document_stamp_and_recent_entry() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("basic.md");
+    fs::write(&path, fixture_bytes("basic.md")).unwrap();
+    let mut service = service(temp.path());
+
+    let loaded = service.read(&path).unwrap();
+
+    assert_eq!(loaded.document.to_bytes(), fixture_bytes("basic.md"));
+    assert_eq!(loaded.stamp.len, fixture_bytes("basic.md").len() as u64);
+    assert_eq!(loaded.stamp.sha256, FileStamp::hash_bytes(&fixture_bytes("basic.md")));
+    assert_eq!(service.recent_files(), &[path.clone()]);
+}
+
+#[test]
+fn read_outside_allowed_root_is_rejected() {
+    let temp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let path = outside.path().join("secret.md");
+    fs::write(&path, "secret").unwrap();
+    let mut service = service(temp.path());
+
+    let error = service.read(&path).unwrap_err();
+
+    assert!(matches!(error, FileError::OutsideAllowedRoots { .. }));
+}
+
+#[test]
+fn sensitive_paths_are_rejected_even_inside_an_allowed_root() {
+    let temp = tempfile::tempdir().unwrap();
+    let ssh = temp.path().join(".ssh");
+    fs::create_dir_all(&ssh).unwrap();
+    let path = ssh.join("id_rsa");
+    fs::write(&path, "private").unwrap();
+    let mut service = service(temp.path());
+
+    let error = service.read(&path).unwrap_err();
+
+    assert!(matches!(error, FileError::SensitivePath { .. }));
+}
+
+#[test]
+fn save_is_atomic_and_round_trips_bytes() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, fixture_bytes("basic.md")).unwrap();
+    let mut service = service(temp.path());
+    let loaded = service.read(&path).unwrap();
+    let mut document = loaded.document.clone();
+    let paragraph = document
+        .blocks()
+        .iter()
+        .position(|block| matches!(block.kind(), jotter_document_core::BlockKind::Paragraph))
+        .unwrap();
+    document.replace_block(paragraph, "Edited paragraph.").unwrap();
+
+    let new_stamp = service.save(&path, &document, &loaded.stamp).unwrap();
+
+    assert_eq!(fs::read(&path).unwrap(), document.to_bytes());
+    assert_eq!(new_stamp.sha256, FileStamp::hash_bytes(&document.to_bytes()));
+    let leftovers: Vec<_> = fs::read_dir(temp.path())
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().contains("jotter-tmp"))
+        .collect();
+    assert!(leftovers.is_empty(), "temporary files must be cleaned up");
+}
+
+#[test]
+fn stale_save_returns_conflict_and_does_not_overwrite() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, "original\n").unwrap();
+    let mut service = service(temp.path());
+    let loaded = service.read(&path).unwrap();
+    fs::write(&path, "external edit\n").unwrap();
+    let mut document = loaded.document.clone();
+    document.replace_block(0, "my edit").unwrap();
+
+    let error = service.save(&path, &document, &loaded.stamp).unwrap_err();
+
+    assert!(matches!(error, FileError::Conflict { .. }));
+    assert_eq!(fs::read_to_string(&path).unwrap(), "external edit\n");
+}
+
+#[test]
+fn saving_after_external_delete_reports_deleted() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, "original\n").unwrap();
+    let mut service = service(temp.path());
+    let loaded = service.read(&path).unwrap();
+    fs::remove_file(&path).unwrap();
+    let mut document = loaded.document.clone();
+    document.replace_block(0, "my edit").unwrap();
+
+    let error = service.save(&path, &document, &loaded.stamp).unwrap_err();
+
+    assert!(matches!(error, FileError::Deleted { .. }));
+}
+
+#[test]
+fn external_change_check_distinguishes_unchanged_modified_and_deleted() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, "one\n").unwrap();
+    let mut service = service(temp.path());
+    let loaded = service.read(&path).unwrap();
+
+    assert_eq!(
+        service.check_external(&path, &loaded.stamp).unwrap(),
+        ExternalChange::Unchanged
+    );
+
+    fs::write(&path, "two\n").unwrap();
+    assert!(matches!(
+        service.check_external(&path, &loaded.stamp).unwrap(),
+        ExternalChange::Modified { .. }
+    ));
+
+    fs::remove_file(&path).unwrap();
+    assert_eq!(
+        service.check_external(&path, &loaded.stamp).unwrap(),
+        ExternalChange::Deleted
+    );
+}
+
+struct FailingRenameFs {
+    inner: RealFileSystem,
+    fail: AtomicBool,
+}
+
+impl FileSystem for FailingRenameFs {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.inner.read(path)
+    }
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.inner.write(path, bytes)
+    }
+    fn sync(&self, path: &Path) -> io::Result<()> {
+        self.inner.sync(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        if self.fail.load(Ordering::SeqCst) {
+            return Err(io::Error::new(io::ErrorKind::Other, "injected rename failure"));
+        }
+        self.inner.rename(from, to)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        self.inner.remove(path)
+    }
+    fn metadata(&self, path: &Path) -> io::Result<FileMetadata> {
+        self.inner.metadata(path)
+    }
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        self.inner.canonicalize(path)
+    }
+    fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+        self.inner.create_dir_all(path)
+    }
+}
+
+#[test]
+fn failed_atomic_save_preserves_the_previous_file() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, "previous contents\n").unwrap();
+    let fs_impl = Arc::new(FailingRenameFs {
+        inner: RealFileSystem,
+        fail: AtomicBool::new(true),
+    });
+    let mut service = FileService::new(fs_impl, vec![temp.path().to_path_buf()], 10);
+    let loaded = service.read(&path).unwrap();
+    let mut document = loaded.document.clone();
+    document.replace_block(0, "replacement").unwrap();
+
+    let result = service.save(&path, &document, &loaded.stamp);
+
+    assert!(result.is_err());
+    assert_eq!(fs::read_to_string(&path).unwrap(), "previous contents\n");
+    let leftovers: Vec<_> = fs::read_dir(temp.path())
+        .unwrap()
+        .filter_map(Result::ok)
+        .filter(|entry| entry.file_name().to_string_lossy().contains("jotter-tmp"))
+        .collect();
+    assert!(leftovers.is_empty(), "failed temp file must be removed");
+}
+
+#[test]
+fn save_as_writes_a_new_file_and_updates_recents() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("new.md");
+    let mut service = service(temp.path());
+    let document = Document::from_utf8("# New\n");
+
+    service.save_as(&path, &document).unwrap();
+
+    assert_eq!(fs::read_to_string(&path).unwrap(), "# New\n");
+    assert_eq!(service.recent_files(), &[path]);
+}
+
+#[test]
+fn recents_deduplicate_cap_and_persist() {
+    let temp = tempfile::tempdir().unwrap();
+    let recents_path = temp.path().join("recents.json");
+    let mut svc = service(temp.path());
+    let a = temp.path().join("a.md");
+    let b = temp.path().join("b.md");
+    let c = temp.path().join("c.md");
+    for path in [&a, &b, &c] {
+        fs::write(path, "x\n").unwrap();
+    }
+
+    svc.add_recent(&a);
+    svc.add_recent(&b);
+    svc.add_recent(&a);
+    assert_eq!(svc.recent_files(), &[a.clone(), b.clone()]);
+
+    svc.set_recents_path(recents_path.clone());
+    svc.save_recents().unwrap();
+    let mut reloaded = service(temp.path());
+    reloaded.set_recents_path(recents_path);
+    reloaded.load_recents().unwrap();
+    assert_eq!(reloaded.recent_files(), &[a.clone(), b.clone()]);
+
+    let mut capped = FileService::with_real_fs(vec![temp.path().to_path_buf()], 2);
+    capped.add_recent(&a);
+    capped.add_recent(&b);
+    capped.add_recent(&c);
+    assert_eq!(capped.recent_files(), &[c, b]);
+}
+
+#[test]
+fn metadata_and_stamp_are_exposed_for_external_checks() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("doc.md");
+    fs::write(&path, "content\n").unwrap();
+    let metadata = RealFileSystem.metadata(&path).unwrap();
+    assert_eq!(metadata.len, 8);
+    assert!(!metadata.is_dir);
+    assert!(metadata.modified.is_some());
+    let stamp = FileStamp::from_bytes(b"content\n", metadata);
+    assert_eq!(stamp.len, 8);
+    assert_eq!(stamp.sha256, FileStamp::hash_bytes(b"content\n"));
+    let _: Option<SystemTime> = stamp.modified;
+}

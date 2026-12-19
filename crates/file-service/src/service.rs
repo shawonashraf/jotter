@@ -1,0 +1,388 @@
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+use jotter_document_core::Document;
+use serde_json;
+
+use crate::error::FileError;
+use crate::fs::{FileSystem, RealFileSystem};
+use crate::recents::RecentFiles;
+use crate::stamp::FileStamp;
+
+static TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
+
+/// Result of comparing the on-disk file to a previously read stamp.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ExternalChange {
+    Unchanged,
+    Modified { current: FileStamp },
+    Deleted,
+}
+
+/// A document loaded from disk together with its external-change stamp.
+#[derive(Debug, Clone)]
+pub struct LoadedFile {
+    pub path: PathBuf,
+    pub document: Document,
+    pub stamp: FileStamp,
+}
+
+/// Scoped file access with atomic saves and conflict detection.
+pub struct FileService {
+    fs: Arc<dyn FileSystem>,
+    roots: Vec<PathBuf>,
+    recents: RecentFiles,
+    recents_path: Option<PathBuf>,
+    max_recents: usize,
+}
+
+impl FileService {
+    pub fn new(fs: Arc<dyn FileSystem>, roots: Vec<PathBuf>, max_recents: usize) -> Self {
+        let roots = roots
+            .into_iter()
+            .map(|root| fs.canonicalize(&root).unwrap_or(root))
+            .collect();
+        Self {
+            fs,
+            roots,
+            recents: RecentFiles::default(),
+            recents_path: None,
+            max_recents,
+        }
+    }
+
+    pub fn with_real_fs(roots: Vec<PathBuf>, max_recents: usize) -> Self {
+        Self::new(Arc::new(RealFileSystem), roots, max_recents)
+    }
+
+    pub fn allowed_roots(&self) -> &[PathBuf] {
+        &self.roots
+    }
+
+    pub fn read(&mut self, path: &Path) -> Result<LoadedFile, FileError> {
+        let path = self.resolve_existing(path)?;
+        let bytes = self.fs.read(&path).map_err(|source| io_error(&path, source))?;
+        let metadata = self
+            .fs
+            .metadata(&path)
+            .map_err(|source| io_error(&path, source))?;
+        let document = Document::from_bytes(&bytes).map_err(|_| FileError::MalformedUtf8 {
+            path: path.clone(),
+        })?;
+        let stamp = FileStamp::from_bytes(&bytes, metadata);
+        self.add_recent(&path);
+        Ok(LoadedFile {
+            path,
+            document,
+            stamp,
+        })
+    }
+
+    /// Save only if the on-disk content still matches `expected`.
+    pub fn save(
+        &mut self,
+        path: &Path,
+        document: &Document,
+        expected: &FileStamp,
+    ) -> Result<FileStamp, FileError> {
+        let target = self.resolve_write(path)?;
+        match self.fs.metadata(&target) {
+            Ok(metadata) => {
+                let bytes = self
+                    .fs
+                    .read(&target)
+                    .map_err(|source| io_error(&target, source))?;
+                let current = FileStamp::from_bytes(&bytes, metadata);
+                if !current.same_content(expected) {
+                    return Err(FileError::Conflict {
+                        path: target,
+                        current,
+                    });
+                }
+            }
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Err(FileError::Deleted { path: target });
+            }
+            Err(source) => return Err(io_error(&target, source)),
+        }
+
+        let bytes = document.to_bytes();
+        self.write_atomic(&target, &bytes)?;
+        let metadata = self
+            .fs
+            .metadata(&target)
+            .map_err(|source| io_error(&target, source))?;
+        let stamp = FileStamp::from_bytes(&bytes, metadata);
+        self.add_recent(&target);
+        Ok(stamp)
+    }
+
+    /// Write a new file (or replace an existing one) atomically.
+    pub fn save_as(&mut self, path: &Path, document: &Document) -> Result<FileStamp, FileError> {
+        let target = self.resolve_write(path)?;
+        let bytes = document.to_bytes();
+        self.write_atomic(&target, &bytes)?;
+        let metadata = self
+            .fs
+            .metadata(&target)
+            .map_err(|source| io_error(&target, source))?;
+        let stamp = FileStamp::from_bytes(&bytes, metadata);
+        self.add_recent(&target);
+        Ok(stamp)
+    }
+
+    pub fn check_external(
+        &self,
+        path: &Path,
+        expected: &FileStamp,
+    ) -> Result<ExternalChange, FileError> {
+        let path = match self.resolve_existing(path) {
+            Ok(path) => path,
+            Err(FileError::NotFound { .. }) => return Ok(ExternalChange::Deleted),
+            Err(error) => return Err(error),
+        };
+        let metadata = match self.fs.metadata(&path) {
+            Ok(metadata) => metadata,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(ExternalChange::Deleted);
+            }
+            Err(source) => return Err(io_error(&path, source)),
+        };
+        let bytes = match self.fs.read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                return Ok(ExternalChange::Deleted);
+            }
+            Err(source) => return Err(io_error(&path, source)),
+        };
+        let current = FileStamp::from_bytes(&bytes, metadata);
+        if current.same_content(expected) {
+            Ok(ExternalChange::Unchanged)
+        } else {
+            Ok(ExternalChange::Modified { current })
+        }
+    }
+
+    pub fn add_recent(&mut self, path: &Path) {
+        self.recents.add(path, self.max_recents);
+    }
+
+    pub fn recent_files(&self) -> &[PathBuf] {
+        self.recents.paths()
+    }
+
+    pub fn set_recents_path(&mut self, path: PathBuf) {
+        self.recents_path = Some(path);
+    }
+
+    pub fn save_recents(&self) -> Result<(), FileError> {
+        let Some(path) = &self.recents_path else {
+            return Ok(());
+        };
+        if let Some(parent) = path.parent() {
+            self.fs
+                .create_dir_all(parent)
+                .map_err(|source| io_error(parent, source))?;
+        }
+        let bytes = serde_json::to_vec_pretty(&self.recents).map_err(|error| FileError::Io {
+            path: path.clone(),
+            source: io::Error::new(io::ErrorKind::InvalidData, error),
+        })?;
+        self.fs
+            .write(path, &bytes)
+            .map_err(|source| io_error(path, source))
+    }
+
+    pub fn load_recents(&mut self) -> Result<(), FileError> {
+        let Some(path) = self.recents_path.clone() else {
+            return Ok(());
+        };
+        let bytes = match self.fs.read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == io::ErrorKind::NotFound => {
+                self.recents = RecentFiles::default();
+                return Ok(());
+            }
+            Err(source) => return Err(io_error(&path, source)),
+        };
+        let recents: RecentFiles = serde_json::from_slice(&bytes).map_err(|error| {
+            io_error(
+                &path,
+                io::Error::new(io::ErrorKind::InvalidData, error),
+            )
+        })?;
+        self.recents = recents;
+        self.recents.replace(self.recents.paths().to_vec(), self.max_recents);
+        Ok(())
+    }
+
+    fn write_atomic(&self, target: &Path, bytes: &[u8]) -> Result<(), FileError> {
+        let parent = target.parent().unwrap_or_else(|| Path::new("."));
+        self.fs
+            .create_dir_all(parent)
+            .map_err(|source| io_error(parent, source))?;
+        let file_name = target
+            .file_name()
+            .ok_or_else(|| FileError::InvalidPath {
+                path: target.to_path_buf(),
+            })?
+            .to_string_lossy();
+        let temp = parent.join(format!(
+            ".{file_name}.jotter-tmp-{}-{}",
+            std::process::id(),
+            TEMP_COUNTER.fetch_add(1, Ordering::Relaxed)
+        ));
+
+        let result = (|| -> Result<(), FileError> {
+            self.fs
+                .write(&temp, bytes)
+                .map_err(|source| io_error(&temp, source))?;
+            self.fs
+                .sync(&temp)
+                .map_err(|source| io_error(&temp, source))?;
+            self.fs
+                .rename(&temp, target)
+                .map_err(|source| io_error(target, source))?;
+            Ok(())
+        })();
+
+        if result.is_err() {
+            let _ = self.fs.remove(&temp);
+        }
+        result
+    }
+
+    fn resolve_existing(&self, path: &Path) -> Result<PathBuf, FileError> {
+        self.ensure_not_sensitive(path)?;
+        let canonical = self.fs.canonicalize(path).map_err(|source| {
+            if source.kind() == io::ErrorKind::NotFound {
+                FileError::NotFound {
+                    path: path.to_path_buf(),
+                }
+            } else {
+                io_error(path, source)
+            }
+        })?;
+        self.ensure_allowed(&canonical)?;
+        self.ensure_not_sensitive(&canonical)?;
+        Ok(canonical)
+    }
+
+    fn resolve_write(&self, path: &Path) -> Result<PathBuf, FileError> {
+        self.ensure_not_sensitive(path)?;
+        let file_name = path
+            .file_name()
+            .ok_or_else(|| FileError::InvalidPath {
+                path: path.to_path_buf(),
+            })?;
+        let parent = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+            .unwrap_or_else(|| Path::new("."));
+        let canonical_parent = self.fs.canonicalize(parent).map_err(|source| {
+            if source.kind() == io::ErrorKind::NotFound {
+                FileError::NotFound {
+                    path: parent.to_path_buf(),
+                }
+            } else {
+                io_error(parent, source)
+            }
+        })?;
+        let target = canonical_parent.join(file_name);
+        self.ensure_allowed(&target)?;
+        self.ensure_not_sensitive(&target)?;
+
+        if let Ok(existing) = self.fs.canonicalize(&target) {
+            self.ensure_allowed(&existing)?;
+            self.ensure_not_sensitive(&existing)?;
+        }
+        Ok(target)
+    }
+
+    fn ensure_allowed(&self, path: &Path) -> Result<(), FileError> {
+        if self
+            .roots
+            .iter()
+            .any(|root| path_starts_with(path, root))
+        {
+            Ok(())
+        } else {
+            Err(FileError::OutsideAllowedRoots {
+                path: path.to_path_buf(),
+            })
+        }
+    }
+
+    fn ensure_not_sensitive(&self, path: &Path) -> Result<(), FileError> {
+        if is_sensitive(path) {
+            Err(FileError::SensitivePath {
+                path: path.to_path_buf(),
+            })
+        } else {
+            Ok(())
+        }
+    }
+}
+
+fn io_error(path: &Path, source: io::Error) -> FileError {
+    FileError::Io {
+        path: path.to_path_buf(),
+        source,
+    }
+}
+
+fn path_starts_with(path: &Path, root: &Path) -> bool {
+    if cfg!(windows) {
+        let path = path.to_string_lossy().to_lowercase();
+        let root = root.to_string_lossy().to_lowercase();
+        let root_trimmed = root.trim_end_matches(['\\', '/']);
+        path == root
+            || path.starts_with(&format!("{root_trimmed}\\"))
+            || path.starts_with(&format!("{root_trimmed}/"))
+    } else {
+        path.starts_with(root)
+    }
+}
+
+fn is_sensitive(path: &Path) -> bool {
+    let components: Vec<String> = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_string())
+        .collect();
+
+    for (index, component) in components.iter().enumerate() {
+        let lower = component.to_ascii_lowercase();
+        if matches!(
+            lower.as_str(),
+            ".ssh"
+                | ".gnupg"
+                | ".aws"
+                | ".kube"
+                | ".docker"
+                | ".password-store"
+                | ".credentials"
+                | ".netrc"
+                | ".npmrc"
+                | ".pypirc"
+                | "credentials"
+        ) {
+            return true;
+        }
+        if lower == "gcloud"
+            && index > 0
+            && components[index - 1].eq_ignore_ascii_case(".config")
+        {
+            return true;
+        }
+        if lower.starts_with("id_rsa")
+            || lower.starts_with("id_ed25519")
+            || lower.starts_with("id_dsa")
+            || lower.starts_with("id_ecdsa")
+        {
+            return true;
+        }
+    }
+    false
+}

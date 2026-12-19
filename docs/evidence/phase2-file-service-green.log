@@ -1,0 +1,52 @@
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.43s
+     Running unittests src\lib.rs (target\debug\deps\jotter_file_service-87f73d56311f414b.exe)
+
+running 0 tests
+
+test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests\file_service.rs (target\debug\deps\file_service-ff9231314daa851f.exe)
+
+running 11 tests
+test metadata_and_stamp_are_exposed_for_external_checks ... ok
+test external_change_check_distinguishes_unchanged_modified_and_deleted ... ok
+test read_outside_allowed_root_is_rejected ... ok
+test sensitive_paths_are_rejected_even_inside_an_allowed_root ... ok
+test saving_after_external_delete_reports_deleted ... ok
+test read_returns_document_stamp_and_recent_entry ... FAILED
+test save_as_writes_a_new_file_and_updates_recents ... FAILED
+test recents_deduplicate_cap_and_persist ... ok
+test failed_atomic_save_preserves_the_previous_file ... ok
+test stale_save_returns_conflict_and_does_not_overwrite ... ok
+test save_is_atomic_and_round_trips_bytes ... FAILED
+
+failures:
+
+---- read_returns_document_stamp_and_recent_entry stdout ----
+
+thread 'read_returns_document_stamp_and_recent_entry' (39808) panicked at crates\file-service\tests\file_service.rs:36:5:
+assertion `left == right` failed
+  left: ["\\\\?\\C:\\Users\\Shawon\\AppData\\Local\\Temp\\.tmpHeJcHs\\basic.md"]
+ right: ["C:\\Users\\Shawon\\AppData\\Local\\Temp\\.tmpHeJcHs\\basic.md"]
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+---- save_as_writes_a_new_file_and_updates_recents stdout ----
+
+thread 'save_as_writes_a_new_file_and_updates_recents' (19600) panicked at crates\file-service\tests\file_service.rs:220:39:
+called `Result::unwrap()` on an `Err` value: Io { path: "\\\\?\\C:\\Users\\Shawon\\AppData\\Local\\Temp\\.tmprMB5pa\\.new.md.jotter-tmp-624-0", source: Os { code: 5, kind: PermissionDenied, message: "Access is denied." } }
+
+---- save_is_atomic_and_round_trips_bytes stdout ----
+
+thread 'save_is_atomic_and_round_trips_bytes' (20876) panicked at crates\file-service\tests\file_service.rs:81:67:
+called `Result::unwrap()` on an `Err` value: Io { path: "\\\\?\\C:\\Users\\Shawon\\AppData\\Local\\Temp\\.tmpALtU9y\\.doc.md.jotter-tmp-624-2", source: Os { code: 5, kind: PermissionDenied, message: "Access is denied." } }
+
+
+failures:
+    read_returns_document_stamp_and_recent_entry
+    save_as_writes_a_new_file_and_updates_recents
+    save_is_atomic_and_round_trips_bytes
+
+test result: FAILED. 8 passed; 3 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+error: test failed, to rerun pass `-p jotter-file-service --test file_service`

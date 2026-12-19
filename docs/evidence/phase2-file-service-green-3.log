@@ -1,0 +1,49 @@
+   Compiling jotter-file-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\file-service)
+error[E0382]: borrow of moved value: `a`
+    --> crates\file-service\tests\file_service.rs:251:23
+     |
+ 231 |     let a = temp.path().join("a.md");
+     |         - move occurs because `a` has type `PathBuf`, which does not implement the `Copy` trait
+...
+ 248 |     assert_eq!(reloaded.recent_files(), &[a, b]);
+     |                                           - value moved here
+...
+ 251 |     capped.add_recent(&a);
+     |                       ^^ value borrowed here after move
+     |
+     = note: borrow occurs due to deref coercion to `Path`
+note: deref defined here
+    --> C:\Users\Shawon\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library\std\src\path.rs:2093:5
+     |
+2093 |     type Target = Path;
+     |     ^^^^^^^^^^^
+help: consider cloning the value if the performance cost is acceptable
+     |
+ 248 |     assert_eq!(reloaded.recent_files(), &[a.clone(), b]);
+     |                                            ++++++++
+
+error[E0382]: borrow of moved value: `b`
+    --> crates\file-service\tests\file_service.rs:252:23
+     |
+ 232 |     let b = temp.path().join("b.md");
+     |         - move occurs because `b` has type `PathBuf`, which does not implement the `Copy` trait
+...
+ 248 |     assert_eq!(reloaded.recent_files(), &[a, b]);
+     |                                              - value moved here
+...
+ 252 |     capped.add_recent(&b);
+     |                       ^^ value borrowed here after move
+     |
+     = note: borrow occurs due to deref coercion to `Path`
+note: deref defined here
+    --> C:\Users\Shawon\.rustup\toolchains\stable-x86_64-pc-windows-msvc\lib/rustlib/src/rust\library\std\src\path.rs:2093:5
+     |
+2093 |     type Target = Path;
+     |     ^^^^^^^^^^^
+help: consider cloning the value if the performance cost is acceptable
+     |
+ 248 |     assert_eq!(reloaded.recent_files(), &[a, b.clone()]);
+     |                                               ++++++++
+
+For more information about this error, try `rustc --explain E0382`.
+error: could not compile `jotter-file-service` (test "file_service") due to 2 previous errors
