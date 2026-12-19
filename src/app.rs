@@ -224,7 +224,9 @@ fn preview_impl(state: &AppState, text: &str) -> Result<String, String> {
         .and_then(|current| current.path.parent().map(Path::to_path_buf));
     let options = ExportOptions {
         styled: true,
-        resource_mode: ResourceMode::Linked,
+        // The preview is a sandboxed srcdoc, so embed local theme assets
+        // rather than relying on unresolved relative URLs.
+        resource_mode: ResourceMode::Standalone,
         allow_remote: false,
         allow_yaml_export_settings: false,
         base_dir,
