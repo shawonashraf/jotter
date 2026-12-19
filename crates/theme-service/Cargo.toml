@@ -1,0 +1,18 @@
+[package]
+name = "jotter-theme-service"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Typora 1 CSS theme discovery, cascade, and resource policy"
+
+[lib]
+name = "jotter_theme_service"
+path = "src/lib.rs"
+
+[dependencies]
+serde.workspace = true
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

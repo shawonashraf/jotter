@@ -1,0 +1,51 @@
+# jotter feature inventory
+
+Status vocabulary:
+
+- `unimplemented`: no code or only a stub.
+- `candidate-only`: implemented and tested against synthetic fixtures, but no
+  approved Typora 1 reference capture or differential test.
+- `reference-captured`: an approved Typora 1 capture exists.
+- `parity-tested`: a differential test passes against the approved capture.
+
+No feature is `parity-tested` at this time. Candidate tests never imply Typora
+parity.
+
+| Area | Feature | Status | Evidence / notes |
+|---|---|---|---|
+| Files | Open / save / save-as | unimplemented | Phase 1 vertical slice |
+| Files | Atomic writes | unimplemented | Phase 2 file-service |
+| Files | External-change detection | unimplemented | Phase 2 file-service |
+| Files | Recent files | unimplemented | Phase 2 file-service |
+| Files | File tree / deleted-file handling | unimplemented | Later milestone |
+| Editing | Inline mark hiding/revealing | unimplemented | Phase 3; needs reference pack |
+| Editing | Block shortcuts | unimplemented | Phase 3 |
+| Editing | Tables / tasks / quotes / lists / fences | unimplemented | Phase 3 |
+| Editing | Undo / redo | unimplemented | Phase 3 |
+| Editing | IME composition | unimplemented | Phase 1/3; real IME required |
+| Editing | Grapheme-safe movement | unimplemented | Phase 3 |
+| Editing | Clipboard / smart paste | unimplemented | Phase 3 |
+| Editing | Source mode | unimplemented | Phase 3 |
+| Editing | Find / replace | unimplemented | Phase 3 |
+| Editing | Read-only / focus / typewriter | unimplemented | Phase 3 |
+| Structures | Front matter / raw HTML / footnotes / math | unimplemented | Phase 2 spans, Phase 3 editing |
+| Structures | Tables / code fences / nested blocks | unimplemented | Phase 2 spans |
+| Extensions | Diagrams / TOC / alerts | unimplemented | Later milestone |
+| Extensions | Highlight / super / subscript / emoji | unimplemented | Later milestone |
+| Writing aids | Word count / outline / status bar | unimplemented | Later milestone |
+| Appearance | Typora 1 CSS runtime loading | unimplemented | Phase 4 |
+| Appearance | Light / dark / auto | unimplemented | Phase 4 |
+| Appearance | User CSS cascade order | unimplemented | Phase 4 |
+| Windowing | Native menus / dialogs | unimplemented | Phase 1 candidate |
+| Windowing | DPI scaling / clean exit | unimplemented | Phase 1 gate |
+| Export | Themed HTML / HTML without styles | unimplemented | Phase 5 |
+| Export | PDF / image | unimplemented | Phase 5 |
+| Export | YAML export settings opt-in | unimplemented | Phase 5; disabled by default |
+| Later formats | Pandoc / Word / RTF / LaTeX | unimplemented | Feature-flagged later |
+| Quality | Performance / memory / accessibility | unimplemented | Phase 6 |
+| Quality | Dependency / installer audit | unimplemented | Phase 6 |
+
+## Reference captures
+
+None approved yet. Ask Shawon for captures before marking any feature
+`reference-captured` or `parity-tested`.

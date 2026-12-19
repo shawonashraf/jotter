@@ -1,0 +1,18 @@
+jotter
+Copyright 2026 Shawon
+
+This product is a clean-room implementation. It is not affiliated with,
+endorsed by, or derived from Typora's proprietary application code,
+compiled resources, built-in themes, fonts, or installers.
+
+No Typora proprietary assets are included in this repository. User-installed
+Typora 1 CSS themes may be loaded at runtime from a user-selected Themes
+folder; redistribution of any theme requires a separate license review.
+
+Third-party Rust crates are used under their respective licenses. See
+DEPENDENCIES.md for the inventory and license obligations.
+
+If reviewed open-source modules are imported later, their LICENSE and NOTICE
+files must be preserved. In particular, Marpora (Apache-2.0) requires credit
+to Mohammad Askari and the Marpora project in redistributed derivatives, and
+yfmd (MIT) requires preservation of its copyright and permission notice.

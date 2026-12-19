@@ -1,0 +1,17 @@
+[package]
+name = "jotter-document-core"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Byte-preserving Markdown document core for jotter"
+
+[lib]
+name = "jotter_document_core"
+path = "src/lib.rs"
+
+[dependencies]
+thiserror.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

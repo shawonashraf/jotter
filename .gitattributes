@@ -1,0 +1,3 @@
+# Preserve exact fixture bytes across platforms (CRLF, BOM, final newline).
+fixtures/** -text
+docs/evidence/** -text

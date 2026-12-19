@@ -1,0 +1,1 @@
+//! Scoped file access, atomic saves, external-change detection, and recents.
