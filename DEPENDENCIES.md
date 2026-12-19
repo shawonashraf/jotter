@@ -10,6 +10,7 @@ resources, built-in themes, fonts, or installers are dependencies.
 | Crate | Version | License | Purpose | Obligations |
 |---|---|---|---|---|
 | comrak | 0.31 | BSD-2-Clause | Markdown rendering for dedicated export | Preserve copyright/license notice in redistribution |
+| base64 | 0.22 | MIT OR Apache-2.0 | Data-URI embedding for standalone export | Preserve notices |
 | serde | 1.x | MIT OR Apache-2.0 | IPC/settings serialization | Preserve notices |
 | serde_json | 1.x | MIT OR Apache-2.0 | IPC/settings JSON | Preserve notices |
 | sha2 | 0.10 | MIT OR Apache-2.0 | Content fingerprints for external-change detection | Preserve notices |

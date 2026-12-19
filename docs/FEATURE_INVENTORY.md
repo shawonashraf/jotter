@@ -39,9 +39,10 @@ parity.
 | Appearance | User CSS cascade order | candidate-only | basic → theme → base.user.css → theme.user.css test |
 | Windowing | Native menus / dialogs | unimplemented | Phase 1 candidate |
 | Windowing | DPI scaling / clean exit | unimplemented | Phase 1 gate |
-| Export | Themed HTML / HTML without styles | unimplemented | Phase 5 |
-| Export | PDF / image | unimplemented | Phase 5 |
-| Export | YAML export settings opt-in | unimplemented | Phase 5; disabled by default |
+| Export | Themed HTML / HTML without styles | candidate-only | Dedicated renderer; no editing DOM; no reference export capture |
+| Export | PDF / image | unimplemented | Phase 5; needs native renderer |
+| Export | YAML export settings opt-in | candidate-only | Disabled by default; ignored keys reported |
+| Export | Standalone resources / active content | candidate-only | Local data-URI embedding; scripts/handlers removed and recorded |
 | Later formats | Pandoc / Word / RTF / LaTeX | unimplemented | Feature-flagged later |
 | Quality | Performance / memory / accessibility | unimplemented | Phase 6 |
 | Quality | Dependency / installer audit | unimplemented | Phase 6 |

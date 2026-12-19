@@ -15,6 +15,7 @@ jotter-document-core = { path = "../document-core" }
 jotter-theme-service = { path = "../theme-service" }
 comrak.workspace = true
 serde.workspace = true
+base64.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]

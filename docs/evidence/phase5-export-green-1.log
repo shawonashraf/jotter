@@ -1,0 +1,13 @@
+   Compiling jotter-export-service v0.1.0 (C:\Users\Shawon\Projects\jotter\crates\export-service)
+error[E0609]: no field `math` on type `ExtensionOptions`
+  --> crates\export-service\src\export.rs:50:34
+   |
+50 |         comrak_options.extension.math = true;
+   |                                  ^^^^ unknown field
+   |
+   = note: available fields are: `strikethrough`, `tagfilter`, `table`, `autolink`, `tasklist` ... and 16 others
+
+For more information about this error, try `rustc --explain E0609`.
+error: could not compile `jotter-export-service` (lib test) due to 1 previous error
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `jotter-export-service` (lib) due to 1 previous error

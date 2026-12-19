@@ -1,0 +1,229 @@
+use std::fs;
+use std::path::PathBuf;
+
+use jotter_document_core::Document;
+use jotter_export_service::{
+    ExportOptions, ExportService, ResourceMode,
+};
+use jotter_theme_service::{ThemeBundle, ThemeService};
+
+fn fixture(name: &str) -> Document {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../fixtures")
+        .join(name);
+    Document::from_bytes(&fs::read(path).unwrap()).unwrap()
+}
+
+fn theme(dir: &std::path::Path, css: &str) -> ThemeBundle {
+    fs::write(dir.join("GitHub.css"), css).unwrap();
+    ThemeService::new(dir).load("GitHub").unwrap()
+}
+
+#[test]
+fn themed_html_contains_theme_css_and_clean_rendered_content() {
+    let temp = tempfile::tempdir().unwrap();
+    let theme = theme(temp.path(), "#write { color: rgb(1, 2, 3); }\n");
+    let document = fixture("basic.md");
+
+    let output = ExportService::export_html(
+        &document,
+        Some(&theme),
+        &ExportOptions::default(),
+    )
+    .unwrap();
+
+    assert!(output.html.contains("#write { color: rgb(1, 2, 3); }"));
+    assert!(output.html.contains("<h1>jotter synthetic fixture</h1>"));
+    assert!(output.html.contains("<strong>bold</strong>"));
+    assert!(!output.html.contains("**bold**"));
+    for forbidden in [
+        "contenteditable",
+        "ProseMirror",
+        "jotter-editor",
+        "data-jotter",
+        "<textarea",
+        "spellcheck=",
+    ] {
+        assert!(
+            !output.html.contains(forbidden),
+            "clean export must not contain {forbidden}"
+        );
+    }
+}
+
+#[test]
+fn html_without_styles_ignores_theme_css() {
+    let temp = tempfile::tempdir().unwrap();
+    let theme = theme(temp.path(), "#write { color: red; }\n");
+    let document = fixture("basic.md");
+    let options = ExportOptions {
+        styled: false,
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
+
+    assert!(!output.html.contains("#write { color: red; }"));
+    assert!(!output.html.contains("<style"));
+    assert!(output.html.contains("<h1>jotter synthetic fixture</h1>"));
+}
+
+#[test]
+fn export_does_not_mutate_the_markdown_source() {
+    let document = fixture("structures.md");
+    let before = document.to_bytes();
+
+    ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert_eq!(document.to_bytes(), before);
+}
+
+#[test]
+fn front_matter_is_not_rendered_as_document_content() {
+    let document = Document::from_utf8("---\ntitle: Hidden metadata\n---\n\n# Visible\n");
+
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(output.html.contains("<h1>Visible</h1>"));
+    assert!(!output.html.contains("Hidden metadata"));
+}
+
+#[test]
+fn standalone_export_embeds_local_images_and_fonts() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path();
+    fs::write(base.join("pixel.png"), [0x89, b'P', b'N', b'G']).unwrap();
+    fs::create_dir_all(base.join("fonts")).unwrap();
+    fs::write(base.join("fonts/local.woff2"), b"font-bytes").unwrap();
+    let theme = theme(
+        base,
+        "@font-face { src: url('./fonts/local.woff2'); }\n",
+    );
+    let document = Document::from_utf8("# Image\n\n![pixel](pixel.png)\n");
+    let options = ExportOptions {
+        resource_mode: ResourceMode::Standalone,
+        base_dir: Some(base.to_path_buf()),
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
+
+    assert!(output.html.contains("data:image/png;base64,"));
+    assert!(output.html.contains("data:font/woff2;base64,"));
+    assert!(output
+        .report
+        .transformations
+        .iter()
+        .any(|entry| entry.contains("pixel.png")));
+    assert!(output
+        .report
+        .transformations
+        .iter()
+        .any(|entry| entry.contains("local.woff2")));
+}
+
+#[test]
+fn remote_resources_are_blocked_by_default_in_standalone_export() {
+    let temp = tempfile::tempdir().unwrap();
+    let theme = theme(
+        temp.path(),
+        "@import url(https://fonts.googleapis.com/css?family=X);\n",
+    );
+    let document = Document::from_utf8("![remote](https://example.com/x.png)\n");
+    let options = ExportOptions {
+        resource_mode: ResourceMode::Standalone,
+        base_dir: Some(temp.path().to_path_buf()),
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
+
+    assert!(!output.html.contains("https://example.com/x.png"));
+    assert!(!output.html.contains("fonts.googleapis.com"));
+    assert!(output
+        .report
+        .blocked_resources
+        .iter()
+        .any(|url| url.contains("example.com/x.png")));
+    assert!(output
+        .report
+        .blocked_resources
+        .iter()
+        .any(|url| url.contains("fonts.googleapis.com")));
+}
+
+#[test]
+fn active_content_is_removed_and_recorded() {
+    let document = Document::from_utf8(
+        "<script>alert('x')</script>\n\n<div onclick=\"steal()\">safe</div>\n\n[click](javascript:alert(1))\n",
+    );
+
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(!output.html.to_ascii_lowercase().contains("<script"));
+    assert!(!output.html.contains("onclick"));
+    assert!(!output.html.contains("javascript:alert"));
+    assert!(output.html.contains("<div>safe</div>"));
+    assert!(output
+        .report
+        .transformations
+        .iter()
+        .any(|entry| entry.contains("script")));
+}
+
+#[test]
+fn yaml_export_settings_are_ignored_by_default() {
+    let document = Document::from_utf8(
+        "---\ntitle: Test\nheader: Evil header\nfooter: Evil footer\ntypora-copy-images-to: ./assets\n---\n\n# Body\n",
+    );
+
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(!output.html.contains("Evil header"));
+    assert!(!output.html.contains("Evil footer"));
+    for key in ["header", "footer", "typora-copy-images-to"] {
+        assert!(output
+            .report
+            .ignored_yaml_settings
+            .iter()
+            .any(|entry| entry == key));
+    }
+}
+
+#[test]
+fn yaml_export_settings_can_be_explicitly_enabled() {
+    let document = Document::from_utf8(
+        "---\nheader: Trusted header\nfooter: Trusted footer\n---\n\n# Body\n",
+    );
+    let options = ExportOptions {
+        allow_yaml_export_settings: true,
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, None, &options).unwrap();
+
+    assert!(output.html.contains("Trusted header"));
+    assert!(output.html.contains("Trusted footer"));
+    assert!(output.report.ignored_yaml_settings.is_empty());
+}
+
+#[test]
+fn structures_render_through_the_dedicated_export_document() {
+    let basic = fixture("basic.md");
+    let structures = fixture("structures.md");
+    let extended = Document::from_utf8(
+        "Text with a footnote[^1].\n\n[^1]: Footnote body.\n\n$$\na^2 + b^2 = c^2\n$$\n",
+    );
+
+    let basic_output =
+        ExportService::export_html(&basic, None, &ExportOptions::default()).unwrap();
+    let structures_output =
+        ExportService::export_html(&structures, None, &ExportOptions::default()).unwrap();
+    let extended_output =
+        ExportService::export_html(&extended, None, &ExportOptions::default()).unwrap();
+
+    assert!(basic_output.html.contains("<table>"));
+    assert!(structures_output.html.contains("type=\"checkbox\""));
+    assert!(extended_output.html.contains("footnote"));
+    assert!(extended_output.html.contains("math"));
+}
