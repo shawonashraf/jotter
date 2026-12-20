@@ -138,7 +138,14 @@ pub fn attach_window_menu(
 ) -> tauri::Result<()> {
     let (menu, handles) = build_menu(app, state)?;
     sync_view_checks(&handles, flags);
-    window.set_menu(menu)?;
+    #[cfg(target_os = "macos")]
+    {
+        let _ = app.set_menu(menu)?;
+    }
+    #[cfg(not(target_os = "macos"))]
+    {
+        window.set_menu(menu)?;
+    }
     if let Some(registry) = app.try_state::<MenuRegistry>() {
         registry.insert(window.label().to_string(), handles);
     }
@@ -654,6 +661,14 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
                 #[cfg(target_os = "windows")]
                 {
                     let _ = std::process::Command::new("explorer").arg(&dir).spawn();
+                }
+                #[cfg(target_os = "macos")]
+                {
+                    let _ = std::process::Command::new("open").arg(&dir).spawn();
+                }
+                #[cfg(all(unix, not(target_os = "macos")))]
+                {
+                    let _ = std::process::Command::new("xdg-open").arg(&dir).spawn();
                 }
             }
             return;

@@ -1,68 +1,72 @@
-# jotter
+# Jotter
 
-A Typora 1–compatible Markdown editor built with a Rust + Tauri 2 native shell,
-a `comrak 0.59` document core (native + WASM), a single-pane ProseMirror
-WYSIWYG editor with live MathJax 4 SVG rendering, and runtime loading of
-unmodified Typora 1 `.css` themes.
+Jotter is an open-source, single-pane WYSIWYG Markdown desktop editor for Windows, macOS, and Linux (`.deb` and `.rpm`).
 
-## Prerequisites
+## Features
 
-- **Rust:** pinned in `rust-toolchain.toml` (`1.100.1` with `wasm32-unknown-unknown`)
-- **`wasm-bindgen` CLI:** `0.2.129` (on `PATH` or via `WASM_BINDGEN_BIN`)
-- **Node & pnpm:** Node 24+, pnpm 12+
-- **Target OS:** Windows 11 x64 (WebView2; Edge/Chrome used by headless PDF/PNG export)
+- **Distraction-free WYSIWYG editing:** Live inline formatting with clean Markdown round-tripping, plus a toggleable Source Code Mode (`Ctrl+/` / `Cmd+/`).
+- **Math & diagrams:** Live MathJax 4 LaTeX rendering (inline `$...$` and display `$$...$$` with equation numbering) and Mermaid / flowchart diagrams.
+- **Navigation & workspace:** Collapsible sidebar with Outline and File tree tabs, Quick Open, Find & Replace, Focus Mode, Typewriter Mode, and word/character count.
+- **Multi-window native app & export:** Native menus and windows built with Rust + Tauri 2, with clean export to HTML, PDF, and PNG.
 
-## Workspace layout
+## Typora 1 Theme Compatibility
 
-- `crates/md` (`jotter-md`) — `comrak 0.59` Markdown ⇄ ProseMirror JSON parser/serializer and exact top-level block byte spans (`rlib` + `wasm32-unknown-unknown` `cdylib`).
-- `crates/document-core` — byte-preserving canonical `Document` (UTF-8 BOM, LF/CRLF/CR preservation, block-range `Patch` / `RemotePatch`).
-- `crates/file-service` — scoped file I/O, atomic writes, external-change stamps, recents, and Markdown file tree traversal.
-- `crates/theme-service` — Typora 1 CSS discovery, cascade ordering (`base.css` → `<theme>.css` → `base.user.css` → `<theme>.user.css`), and resource auditing without rewriting CSS bytes.
-- `crates/ipc` — versioned IPC message validation, size limits, path allowlists, and sensitive-path filtering.
-- `crates/export-service` — dedicated clean HTML, PDF, and PNG export pipeline with `StaticSvgRenderer`, local resource embedding, active-content sanitization, and opt-in YAML export settings.
-- `src/` — Tauri 2 multi-window native shell (`HashMap<WindowLabel, WindowSession>`), per-window Win32 `MenuRegistry`, `jotter-theme://` and window-scoped `jotter-asset://` custom protocols, native Preferences/About windows, and `export-render.html` SVG bridge.
-- `frontend/` (bundled into `web/`) — Vite 8 + SolidJS + TypeScript + ProseMirror `#write` WYSIWYG editor, CodeMirror 5 `#typora-source` mode, MathJax 4 SVG, Mermaid / `flowchart.js` diagrams, and clean-room `jotter-light` / `jotter-dark` defaults.
+Jotter is compatible with **unmodified Typora 1 `.css` themes** (note: Typora 2's `theme.toml` format is not supported).
 
-## Build and run
+- Themes are loaded verbatim without rewriting CSS, preserving relative `@import` rules, local fonts, and images in exact Typora 1 cascade order (`base` → `<theme>.css` → `base.user.css` → `<theme>.user.css`).
+- Includes bundled clean-room `jotter-light` and `jotter-dark` themes with Light, Dark, and Follow System appearance switching.
+- **Using a Typora 1 theme:**
+  1. Open your themes directory via **Themes → Open Themes Folder** (or pick a custom folder under **File → Preferences → Appearance → Choose Themes Folder…**).
+  2. Drop any Typora 1 `.css` file and its asset folder into that directory, then click **Themes → Refresh Themes** and select it.
 
-```powershell
-# Install frontend dependencies
+## Local Development
+
+### Prerequisites
+
+- **Rust:** pinned via `rust-toolchain.toml` (`1.100.1` with the `wasm32-unknown-unknown` target)
+- **`wasm-bindgen` CLI:** `0.2.129` on `PATH` (or set `WASM_BINDGEN_BIN`)
+  ```bash
+  cargo install wasm-bindgen-cli --version 0.2.129 --locked
+  ```
+- **Node.js & pnpm:** Node 24+ and pnpm 12+
+- **Linux system packages (Debian/Ubuntu):**
+  ```bash
+  sudo apt-get update && sudo apt-get install -y \
+    libwebkit2gtk-4.1-dev build-essential curl wget file \
+    libxdo-dev libssl-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev
+  ```
+
+### Build and Run
+
+```bash
+# 1. Install frontend dependencies
 pnpm --dir frontend install
 
-# Build Rust WASM bindings + frontend bundle into web/
+# 2. Build the Rust WASM parser bindings and frontend bundle
 pnpm --dir frontend wasm
 pnpm --dir frontend build
 
-# Build and run the desktop binary
-cargo build -p jotter
-.\target\debug\jotter.exe
-.\target\debug\jotter.exe path\to\document.md
+# 3. Build and run Jotter
+cargo run -p jotter
+# Or open a file directly:
+cargo run -p jotter -- path/to/document.md
 ```
 
-Runtime environment variables:
-- `JOTTER_THEMES_DIR` — default folder for external Typora 1 `.css` themes (also configurable via `File → Preferences... → Choose Themes Folder...`).
-- `WASM_BINDGEN_BIN` — explicit path to `wasm-bindgen` `0.2.129` if not on `PATH`.
+### Tests and Checks
 
-## Tests and checks
-
-```powershell
-# Frontend unit tests & typecheck
+```bash
+# Frontend unit tests and typecheck
 pnpm --dir frontend test
 pnpm --dir frontend typecheck
 
-# Rust tests & clippy (use --offline if building from the local Cargo cache)
+# Rust tests and clippy
 cargo test --workspace
 cargo +stable clippy --workspace --all-targets
 
-# Playwright E2E tests (set NO_PROXY if a shell HTTP proxy is configured)
-$env:NO_PROXY="127.0.0.1,localhost"; $env:no_proxy="127.0.0.1,localhost"
+# Playwright end-to-end tests
 pnpm --dir frontend test:e2e
-
-# Optional: include external Typora 1 theme directories in the 12-theme E2E audit
-$env:JOTTER_THEME_CORPUS_DIR="C:\path\to\staged-themes"
-$env:JOTTER_TYPORA_THEMES_DIR="C:\path\to\typora\resources\style\themes"
-pnpm --dir frontend test:e2e -- themes-corpus.spec.ts
-
-# Windows native UIA host smoke test (menus, Preferences/About, multi-window, clean exit)
-powershell -ExecutionPolicy Bypass -File tests/host-native-uia.ps1
 ```
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [DEPENDENCIES.md](DEPENDENCIES.md).

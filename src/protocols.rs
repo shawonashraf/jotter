@@ -14,17 +14,17 @@ use tauri::http::{Request, Response, StatusCode, header};
 
 use crate::state::{AppState, WindowSession, canonicalize_clean, path_starts_with};
 
-/// Strict WebView2 CSP blocking remote `http://` / `https://` hosts.
+/// Strict WebView CSP blocking remote `http://` / `https://` hosts.
 ///
 /// Applied at startup when `Settings::allow_remote` is `false`.
-pub const STRICT_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob:; font-src 'self' http://jotter-theme.localhost data:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost";
+pub const STRICT_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost jotter-theme:; img-src 'self' http://jotter-asset.localhost jotter-asset: http://jotter-theme.localhost jotter-theme: data: blob:; font-src 'self' http://jotter-theme.localhost jotter-theme: data:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost";
 
-/// Default WebView2 CSP allowing remote `http://` / `https://` styles, images,
+/// Default WebView CSP allowing remote `http://` / `https://` styles, images,
 /// fonts, and connections while keeping `script-src` strictly local.
 ///
 /// Mirrors `tauri.conf.json`'s `app.security.csp`; overridden at startup from
 /// persisted `Settings::allow_remote` before `Builder::run`.
-pub const DEFAULT_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost https: http:; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob: https: http:; font-src 'self' http://jotter-theme.localhost data: https: http:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost https: http:";
+pub const DEFAULT_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost jotter-theme: https: http:; img-src 'self' http://jotter-asset.localhost jotter-asset: http://jotter-theme.localhost jotter-theme: data: blob: https: http:; font-src 'self' http://jotter-theme.localhost jotter-theme: data: https: http:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost https: http:";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProtocolError {

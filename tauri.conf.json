@@ -20,10 +20,28 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost https: http:; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob: https: http:; font-src 'self' http://jotter-theme.localhost data: https: http:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost https: http:"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost jotter-theme: https: http:; img-src 'self' http://jotter-asset.localhost jotter-asset: http://jotter-theme.localhost jotter-theme: data: blob: https: http:; font-src 'self' http://jotter-theme.localhost jotter-theme: data: https: http:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost https: http:"
     }
   },
   "bundle": {
-    "active": false
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "category": "Productivity",
+    "shortDescription": "Typora 1-compatible Markdown editor",
+    "longDescription": "Single-pane WYSIWYG Markdown editor compatible with unmodified Typora 1 CSS themes and live MathJax 4 rendering.",
+    "license": "Apache-2.0",
+    "licenseFile": "LICENSE",
+    "linux": {
+      "deb": {
+        "depends": ["libwebkit2gtk-4.1-0", "libgtk-3-0"]
+      }
+    }
   }
 }

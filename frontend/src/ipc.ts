@@ -251,6 +251,13 @@ export function report(err: unknown): void {
   console.error("[jotter]", err);
 }
 
+function assetProtocolOrigin(): string {
+  if (typeof window !== "undefined" && window.location?.protocol === "tauri:") {
+    return "jotter-asset://localhost";
+  }
+  return "http://jotter-asset.localhost";
+}
+
 /**
  * Resolve an image or media URL for the live editor.
  * Preserves `data:`, `blob:`, `http://`, `https://`, `//`, and `#` URLs untouched,
@@ -279,7 +286,7 @@ export function resolveAssetUrl(src: string, windowLabel: string, isTauri: boole
     .filter((segment) => segment.length > 0 && segment !== ".")
     .map(encodeURIComponent);
   if (segments.length === 0) return src;
-  return `http://jotter-asset.localhost/${encodeURIComponent(windowLabel)}/${segments.join("/")}${suffix}`;
+  return `${assetProtocolOrigin()}/${encodeURIComponent(windowLabel)}/${segments.join("/")}${suffix}`;
 }
 
 export async function connect(): Promise<Backend> {

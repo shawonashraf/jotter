@@ -9,9 +9,6 @@ const repoRoot = resolve(frontendDir, "..");
 const outDir = join(frontendDir, "src", "md", "pkg");
 const wasmPath = join(repoRoot, "target", "wasm32-unknown-unknown", "release", "jotter_md.wasm");
 
-const FALLBACK_WASM_BINDGEN =
-  "C:\\Users\\Shawon\\Projects\\typora-rust-spikes\\reference\\wasm-bindgen\\wasm-bindgen-0.2.129-x86_64-pc-windows-msvc\\wasm-bindgen.exe";
-
 function resolveWasmBindgen() {
   if (process.env.WASM_BINDGEN_BIN && existsSync(process.env.WASM_BINDGEN_BIN)) {
     return process.env.WASM_BINDGEN_BIN;
@@ -20,11 +17,8 @@ function resolveWasmBindgen() {
   if (probe.status === 0) {
     return "wasm-bindgen";
   }
-  if (existsSync(FALLBACK_WASM_BINDGEN)) {
-    return FALLBACK_WASM_BINDGEN;
-  }
   throw new Error(
-    "wasm-bindgen not found. Set WASM_BINDGEN_BIN, install wasm-bindgen-cli on PATH, or ensure the reference binary exists.",
+    "wasm-bindgen not found. Install wasm-bindgen-cli 0.2.129 on PATH or set WASM_BINDGEN_BIN.",
   );
 }
 
@@ -40,7 +34,7 @@ function run(cmd, args, cwd) {
 
 run(
   "cargo",
-  ["build", "-p", "jotter-md", "--features", "wasm", "--target", "wasm32-unknown-unknown", "--release", "--offline"],
+  ["build", "-p", "jotter-md", "--features", "wasm", "--target", "wasm32-unknown-unknown", "--release"],
   repoRoot,
 );
 

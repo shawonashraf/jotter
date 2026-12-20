@@ -266,9 +266,9 @@ fn csp_allows_remote_by_default_matches_tauri_conf_and_respects_startup_setting(
     // Remote styles, images, fonts, and connections are allowed when enabled;
     // remote scripts are NEVER allowed.
     assert!(DEFAULT_CSP.contains("script-src 'self' 'wasm-unsafe-eval';"));
-    assert!(DEFAULT_CSP.contains("style-src 'self' 'unsafe-inline' http://jotter-theme.localhost https: http:;"));
-    assert!(DEFAULT_CSP.contains("img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob: https: http:;"));
-    assert!(DEFAULT_CSP.contains("font-src 'self' http://jotter-theme.localhost data: https: http:;"));
+    assert!(DEFAULT_CSP.contains("style-src 'self' 'unsafe-inline' http://jotter-theme.localhost jotter-theme: https: http:;"));
+    assert!(DEFAULT_CSP.contains("img-src 'self' http://jotter-asset.localhost jotter-asset: http://jotter-theme.localhost jotter-theme: data: blob: https: http:;"));
+    assert!(DEFAULT_CSP.contains("font-src 'self' http://jotter-theme.localhost jotter-theme: data: https: http:;"));
     assert!(!STRICT_CSP.contains("https:"));
 
     // Startup config mutation switches CSP based on persisted Settings::allow_remote.

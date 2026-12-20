@@ -7,7 +7,9 @@ use jotter::commands::{app_info, apply_reload_to_session, resolve_export_theme};
 use jotter::menu::TOP_LEVEL_MENUS;
 use jotter::settings::{Appearance, Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
-use jotter::windows::{BUNDLED_DARK_CSS, BUNDLED_LIGHT_CSS, theme_file_url, window_title};
+use jotter::windows::{
+    BUNDLED_DARK_CSS, BUNDLED_LIGHT_CSS, theme_file_url, theme_protocol_origin, window_title,
+};
 use jotter_document_core::{Document, Patch};
 use jotter_export_service::{ExportOptions, ExportService};
 use jotter_file_service::FileService;
@@ -368,6 +370,6 @@ fn theme_file_url_preserves_nested_subdirectories_with_verbatim_prefix() {
     let url = theme_file_url(&prefixed_themes, &css);
     assert_eq!(
         url,
-        "http://jotter-theme.localhost/sub/deep/custom%20theme.css"
+        format!("{}/sub/deep/custom%20theme.css", theme_protocol_origin())
     );
 }

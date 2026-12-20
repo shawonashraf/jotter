@@ -381,6 +381,19 @@ pub fn list_theme_infos(state: &AppState) -> Result<Vec<jotter_theme_service::Th
     }
 }
 
+/// Origin for the custom `jotter-theme` URI scheme on the current target OS.
+/// Windows/Android use `http://<scheme>.localhost`; macOS/Linux use `<scheme>://localhost`.
+pub fn theme_protocol_origin() -> &'static str {
+    #[cfg(any(target_os = "windows", target_os = "android"))]
+    {
+        "http://jotter-theme.localhost"
+    }
+    #[cfg(not(any(target_os = "windows", target_os = "android")))]
+    {
+        "jotter-theme://localhost"
+    }
+}
+
 pub fn theme_file_url(themes_dir: &Path, path: &Path) -> String {
     let clean_themes =
         canonicalize_clean(themes_dir).unwrap_or_else(|_| strip_verbatim_prefix(themes_dir.to_path_buf()));
@@ -399,7 +412,7 @@ pub fn theme_file_url(themes_dir: &Path, path: &Path) -> String {
         .components()
         .map(|component| encode_uri_segment(&component.as_os_str().to_string_lossy()))
         .collect();
-    format!("http://jotter-theme.localhost/{}", encoded.join("/"))
+    format!("{}/{}", theme_protocol_origin(), encoded.join("/"))
 }
 
 fn encode_uri_segment(segment: &str) -> String {
