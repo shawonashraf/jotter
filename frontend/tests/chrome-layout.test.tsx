@@ -58,13 +58,15 @@ describe("Typora 1 single-pane chrome", () => {
 
     const sidebar = document.querySelector("#typora-sidebar");
     expect(sidebar).not.toBeNull();
-    const filesTab = sidebar!.querySelector("#sidepanel-segmented-input-files");
-    const outlineTab = sidebar!.querySelector("#sidepanel-segmented-input-outline");
+    const filesTab = sidebar!.querySelector(".info-panel-tab-wrapper > .info-panel-tab#info-panel-tab-file");
+    const outlineTab = sidebar!.querySelector(".info-panel-tab-wrapper > .info-panel-tab#info-panel-tab-outline");
     expect(filesTab?.textContent?.trim()).toBe("Files");
     expect(outlineTab?.textContent?.trim()).toBe("Outline");
+    expect(sidebar!.querySelector("#typora-sidebar-resizer")).not.toBeNull();
     expect(sidebar!.querySelector("#file-library-search")).toBeNull();
     expect(sidebar!.querySelector(".file-library-empty")?.textContent?.trim()).toBe("No Folder is Opened.");
     expect(sidebar!.querySelector("#sidebar-footer-main-item-label")?.textContent?.trim()).toBe("Open Folder...");
+    expect(sidebar!.querySelector("#sidebar-files-menu-btn svg")).not.toBeNull();
 
     const content = document.querySelector("content");
     expect(content).not.toBeNull();
@@ -73,12 +75,81 @@ describe("Typora 1 single-pane chrome", () => {
 
     const footer = document.querySelector("footer.ty-footer");
     expect(footer).not.toBeNull();
-    const sidebarBtn = footer!.querySelector<HTMLButtonElement>("#sidebar-btn");
-    expect(sidebarBtn?.textContent?.trim()).toBe("<");
+    const sidebarBtn = footer!.querySelector<HTMLButtonElement>("#outline-btn");
+    expect(sidebarBtn?.querySelector("svg")).not.toBeNull();
     sidebarBtn!.click();
     expect(onToggleSidebar).toHaveBeenCalledTimes(1);
-    expect(footer!.querySelector("#toggle-sourceview-btn")?.textContent?.trim()).toBe("</>");
+    expect(footer!.querySelector("#toggle-sourceview-btn svg")).not.toBeNull();
     expect(footer!.querySelector("#footer-word-count")?.textContent?.trim()).toBe("0 Words");
+  });
+
+  it("renders_file_tree_backgrounds_dir_collapse_and_sidebar_footer_menu", async () => {
+    const backend = createMemoryBackend("");
+    vi.spyOn(backend, "listFiles").mockResolvedValue({
+      root: "/notes",
+      truncated: false,
+      entries: [
+        { name: "sub", path: "/notes/sub", relativePath: "sub", isDir: true, depth: 0 },
+        { name: "child.md", path: "/notes/sub/child.md", relativePath: "sub/child.md", isDir: false, depth: 1 },
+        { name: "alpha.md", path: "/notes/alpha.md", relativePath: "alpha.md", isDir: false, depth: 0 },
+      ],
+    });
+    const search = new Search(() => ({
+      find: () => ({ count: 0, current: -1 }),
+      step: () => ({ count: 0, current: -1 }),
+      replace: () => ({ count: 0, current: -1 }),
+      replaceAll: () => 0,
+      status: () => ({ count: 0, current: -1 }),
+      selectedText: () => "",
+      focus: () => {},
+      undo: () => {},
+    }));
+
+    setUi({ sidebar: true, sidebarTab: "files", path: "/notes/alpha.md" });
+    const root = document.createElement("div");
+    document.body.append(root);
+
+    dispose = render(
+      () => (
+        <App
+          backend={backend}
+          onOutlineClick={vi.fn()}
+          onOpenFile={vi.fn()}
+          onOpenMatch={vi.fn()}
+          selectedText={() => ""}
+          onToggleSidebar={vi.fn()}
+          onToggleSource={vi.fn()}
+          mountEditor={vi.fn()}
+          mountSource={vi.fn()}
+          search={search}
+          onInsertTable={vi.fn()}
+        />
+      ),
+      root,
+    );
+
+    await Promise.resolve();
+    await Promise.resolve();
+
+    const activeRow = document.querySelector<HTMLElement>('.file-tree-node[data-path="/notes/alpha.md"]');
+    expect(activeRow?.classList.contains("active")).toBe(true);
+    expect(activeRow?.classList.contains("file-library-file-node")).toBe(true);
+    expect(activeRow?.querySelector(".file-node-background")).not.toBeNull();
+
+    // Clicking a directory collapses and re-expands its descendants.
+    const dirRow = document.querySelector<HTMLElement>('.file-tree-node[data-path="/notes/sub"]');
+    expect(dirRow?.querySelector(".file-node-open-state")).not.toBeNull();
+    expect(document.querySelector('.file-tree-node[data-path="/notes/sub/child.md"]')).not.toBeNull();
+    dirRow!.click();
+    expect(document.querySelector('.file-tree-node[data-path="/notes/sub/child.md"]')).toBeNull();
+    dirRow!.click();
+    expect(document.querySelector('.file-tree-node[data-path="/notes/sub/child.md"]')).not.toBeNull();
+
+    // Sidebar footer menu opens on `⋮` button click.
+    expect(document.querySelector("#sidebar-files-menu")).toBeNull();
+    document.querySelector<HTMLButtonElement>("#sidebar-files-menu-btn")!.click();
+    expect(document.querySelector("#sidebar-files-menu")).not.toBeNull();
+    expect(document.querySelectorAll("#sidebar-files-menu .ty-side-sort-btn")).toHaveLength(2);
   });
 
   it("handles close-requested Save, Don't Save, Cancel, Escape, and failed save flows", async () => {

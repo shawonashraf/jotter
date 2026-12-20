@@ -72,28 +72,56 @@ export function App(props: ChromeProps) {
       <footer class="ty-footer" id="footer" style={{ display: ui.showStatusBar ? "flex" : "none" }}>
         <button
           type="button"
-          class="footer-item footer-btn"
-          id="sidebar-btn"
+          class="footer-item footer-item-left footer-btn"
+          id="outline-btn"
           title="Toggle Sidebar (Ctrl+Shift+L)"
           aria-label="Toggle Sidebar"
           onClick={() => props.onToggleSidebar()}
         >
-          {"<"}
+          <Show when={ui.sidebar} fallback={<SidebarClosedIcon />}>
+            <SidebarCollapseIcon />
+          </Show>
         </button>
         <button
           type="button"
-          class="footer-item footer-btn"
+          class="footer-item footer-item-left footer-btn"
           id="toggle-sourceview-btn"
           classList={{ active: ui.sourceMode }}
           title="Source Code Mode (Ctrl+/)"
           aria-label="Toggle Source Code Mode"
           onClick={() => props.onToggleSource()}
         >
-          {"</>"}
+          <SourceModeIcon />
         </button>
         <span class="footer-spacer" />
         <WordCount />
       </footer>
     </>
+  );
+}
+
+function SidebarCollapseIcon() {
+  return (
+    <svg class="ty-footer-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M10.5 3.5 6 8l4.5 4.5" />
+    </svg>
+  );
+}
+
+function SidebarClosedIcon() {
+  return (
+    <svg class="ty-footer-icon" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+      <path d="M2.5 4h11M2.5 8h8M2.5 12h11" />
+    </svg>
+  );
+}
+
+function SourceModeIcon() {
+  return (
+    <svg class="ty-footer-icon" width="16" height="14" viewBox="0 0 18 14" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M5.5 3.2 1.8 7l3.7 3.8" />
+      <path d="M12.5 3.2 16.2 7l-3.7 3.8" />
+      <path d="M10.4 2.2 7.6 11.8" />
+    </svg>
   );
 }

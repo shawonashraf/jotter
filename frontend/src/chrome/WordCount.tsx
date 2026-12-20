@@ -80,7 +80,7 @@ export function WordCount() {
     <>
       <span
         id="footer-word-count"
-        class="footer-item"
+        class="footer-item footer-item-right"
         classList={{ active: ui.wordCountPopover }}
         onClick={() => setUi("wordCountPopover", !ui.wordCountPopover)}
       >
@@ -100,6 +100,7 @@ export function WordCount() {
                 <For each={rows()}>
                   {(row, i) => (
                     <tr
+                      classList={{ "ty-word-count-active": ui.wordDelimiter === i() }}
                       data-delimiter={i()}
                       onClick={() => {
                         setDelimiter(i());
