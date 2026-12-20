@@ -66,7 +66,3 @@ pnpm --dir frontend test:e2e -- themes-corpus.spec.ts
 # Windows native UIA host smoke test (menus, Preferences/About, multi-window, clean exit)
 powershell -ExecutionPolicy Bypass -File tests/host-native-uia.ps1
 ```
-
-## License
-
-Apache-2.0. See `LICENSE`, `NOTICE`, and `DEPENDENCIES.md`.
