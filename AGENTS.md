@@ -6,7 +6,7 @@ Instructions for coding agents working in `jotter`.
 
 - **Target:** Typora 1–compatible Markdown editor (single-pane WYSIWYG `#write` surface, unmodified Typora 1 `.css` themes, live MathJax 4 LaTeX rendering, multi-window native desktop flow). Not Typora 2's `theme.toml` contract.
 - **Clean-room only:** Never read, inspect, decompile, or copy from Typora's proprietary binaries, ASAR archives, compiled JS/bytecode, string dumps, built-in themes, fonts, or personal user profiles. Use only public docs, synthetic fixtures, user-approved captures, and reviewed open-source code.
-- **License (`Apache-2.0`):** Workspace-wide `Apache-2.0`. Preserve `LICENSE`, `LICENSE-APACHE`, `NOTICE` (crediting Mohammad Askari / Marpora per Apache-2.0 §4(d) for adapted modules), and `DEPENDENCIES.md`. Never bundle proprietary or unreviewed third-party themes/fonts.
+- **License (`Apache-2.0`):** Workspace-wide `Apache-2.0`. Preserve `LICENSE`, `NOTICE` (crediting Mohammad Askari / Marpora per Apache-2.0 §4(d) for adapted modules), and `DEPENDENCIES.md`. Never bundle proprietary or unreviewed third-party themes/fonts.
 - **UI invariants:**
   - Single-pane distraction-free `#write` WYSIWYG editor styled directly by the active theme (`#typora-sidebar` with `Files`/`Outline` tabs, `<content><div id="write"><div id="typora-source">`, `footer.ty-footer` with `<`, `</>`) and word count.
   - Never add a permanent top formatting toolbar or a split preview iframe.

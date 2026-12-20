@@ -1,7 +1,7 @@
 # Dependency inventory
 
 Status date: 2026-12-20
-Workspace license: Apache-2.0 (see `LICENSE`, `LICENSE-APACHE`, and `NOTICE`).
+Workspace license: Apache-2.0 (see `LICENSE` and `NOTICE`).
 
 Only crates.io dependencies, npm packages, and Apache-2.0 / compatible
 open-source modules recorded in `NOTICE` are used. No Typora application code,
