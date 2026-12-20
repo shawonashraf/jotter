@@ -1,0 +1,198 @@
+import { DOMSerializer } from "prosemirror-model";
+import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorView } from "prosemirror-view";
+import { afterEach, describe, expect, it } from "vitest";
+import { alertOf, QuoteView } from "../src/editor/alert";
+import { commands, createTable, insertTable } from "../src/editor/commands";
+import { MARK_ORDER, schema } from "../src/editor/schema";
+import { addColumn, addRow, goToNextCell, tableAt, tableMarkdown } from "../src/editor/table";
+import { tasksPlugin } from "../src/editor/tasks";
+
+function stateWithText(text: string, from = 1, to = from): EditorState {
+  const doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, text ? schema.text(text) : null));
+  return EditorState.create({ doc, selection: TextSelection.create(doc, from, to) });
+}
+
+function run(state: EditorState, id: string): EditorState {
+  let next = state;
+  const cmd = commands[id];
+  expect(cmd, `command ${id} exists`).toBeDefined();
+  const ok = cmd(state, (tr) => {
+    next = state.apply(tr);
+  });
+  expect(ok, `command ${id} applied`).toBe(true);
+  return next;
+}
+
+describe("schema and editor commands", () => {
+  let view: EditorView | null = null;
+
+  afterEach(() => {
+    view?.destroy();
+    view = null;
+    document.body.innerHTML = "";
+  });
+
+  it("matches Rust crates/md/src/pm.rs MARK_ORDER exactly", () => {
+    expect(MARK_ORDER).toEqual(["link", "em", "strong", "strike", "highlight", "sup", "sub", "code"]);
+    expect(Object.keys(schema.marks)).toEqual(MARK_ORDER);
+  });
+
+  it("applies heading, quote, list, task, bold, italic, code, and table commands", () => {
+    let state = stateWithText("hello world", 1, 6);
+
+    // Inline marks: bold, italic, code, clear-format
+    state = run(state, "strong");
+    expect(state.doc.firstChild!.firstChild!.marks.map((m) => m.type.name)).toContain("strong");
+    state = run(state, "em");
+    expect(state.doc.firstChild!.firstChild!.marks.map((m) => m.type.name)).toEqual(["em", "strong"]);
+    state = run(state, "code");
+    expect(state.doc.firstChild!.firstChild!.marks.map((m) => m.type.name)).toEqual(["em", "strong", "code"]);
+    state = run(state, "clear-format");
+    expect(state.doc.firstChild!.firstChild!.marks).toHaveLength(0);
+
+    // Heading 1..6 and toggle back to paragraph
+    state = stateWithText("Title", 1);
+    for (let level = 1; level <= 6; level++) {
+      state = run(state, `heading-${level}`);
+      expect(state.doc.firstChild!.type.name).toBe("heading");
+      expect(state.doc.firstChild!.attrs.level).toBe(level);
+    }
+    state = run(state, "heading-6");
+    expect(state.doc.firstChild!.type.name).toBe("paragraph");
+
+    // Quote wrap and lift
+    state = run(state, "quote");
+    expect(state.doc.firstChild!.type.name).toBe("blockquote");
+    state = run(state, "quote");
+    expect(state.doc.firstChild!.type.name).toBe("paragraph");
+
+    // Bullet list and task list
+    state = run(state, "bullet-list");
+    expect(state.doc.firstChild!.type.name).toBe("bullet_list");
+    state = run(state, "task-list");
+    expect(state.doc.firstChild!.type.name).toBe("bullet_list");
+    expect(state.doc.firstChild!.firstChild!.type.name).toBe("list_item");
+    expect(state.doc.firstChild!.firstChild!.attrs.checked).toBe(false);
+
+    // Insert table, navigate with goToNextCell, add row & column
+    state = stateWithText("", 1);
+    let next = state;
+    expect(
+      insertTable(2, 1)(state, (tr) => {
+        next = state.apply(tr);
+      }),
+    ).toBe(true);
+    state = next;
+    expect(tableAt(state)).toMatchObject({ row: 0, col: 0 });
+
+    expect(
+      goToNextCell(1)(state, (tr) => {
+        next = state.apply(tr);
+      }),
+    ).toBe(true);
+    state = next;
+    expect(tableAt(state)).toMatchObject({ row: 0, col: 1 });
+
+    expect(
+      addRow(true)(state, (tr) => {
+        next = state.apply(tr);
+      }),
+    ).toBe(true);
+    state = next;
+    expect(tableAt(state)!.table.child(1).childCount).toBe(2);
+
+    expect(
+      addColumn(true)(state, (tr) => {
+        next = state.apply(tr);
+      }),
+    ).toBe(true);
+    state = next;
+    expect(tableAt(state)!.table.child(0).child(0).childCount).toBe(3);
+
+    expect(tableMarkdown(state, (nodes) => nodes.map(() => "| a | b | c |"))).toContain("|");
+  });
+
+  it("emits Typora 1 ul.task-list > li.task-list-item classes statically and dynamically", () => {
+    const taskList = schema.nodes.bullet_list.create(null, [
+      schema.nodes.list_item.create({ checked: false }, schema.nodes.paragraph.create(null, schema.text("Todo"))),
+      schema.nodes.list_item.create({ checked: true }, schema.nodes.paragraph.create(null, schema.text("Done"))),
+    ]);
+    const doc = schema.nodes.doc.create(null, [taskList]);
+
+    // Static DOMSerializer check
+    const frag = DOMSerializer.fromSchema(schema).serializeFragment(doc.content);
+    const wrap = document.createElement("div");
+    wrap.append(frag);
+    const ul = wrap.querySelector("ul");
+    expect(ul).not.toBeNull();
+    expect(ul!.classList.contains("task-list")).toBe(true);
+    const items = wrap.querySelectorAll("li.task-list-item");
+    expect(items).toHaveLength(2);
+    expect(items[0].classList.contains("task-list-not-done")).toBe(true);
+    expect(items[1].classList.contains("task-list-done")).toBe(true);
+
+    // Dynamic live EditorView check: converting bullet_list -> task-list adds ul.task-list
+    const plainList = schema.nodes.bullet_list.create(null, [
+      schema.nodes.list_item.create({ checked: null }, schema.nodes.paragraph.create(null, schema.text("Item"))),
+    ]);
+    const mount = document.createElement("div");
+    document.body.append(mount);
+    view = new EditorView(
+      { mount },
+      {
+        state: EditorState.create({
+          doc: schema.nodes.doc.create(null, [plainList]),
+          selection: TextSelection.create(schema.nodes.doc.create(null, [plainList]), 3),
+          plugins: [tasksPlugin],
+        }),
+      },
+    );
+    expect(view.dom.querySelector("ul")!.classList.contains("task-list")).toBe(false);
+    commands["task-list"](view.state, view.dispatch, view);
+    expect(view.dom.querySelector("ul")!.classList.contains("task-list")).toBe(true);
+    expect(view.dom.querySelector("li.task-list-item input[type=checkbox]")).not.toBeNull();
+  });
+
+  it("emits Typora 1 DOM elements and classes for core block and inline nodes", () => {
+    const alertNode = schema.nodes.blockquote.create(
+      null,
+      schema.nodes.paragraph.create(null, [schema.text("[!NOTE]"), schema.nodes.soft_break.create(), schema.text("Heads up")]),
+    );
+    expect(alertOf(alertNode)).toEqual({ type: "note", length: 7 });
+    const quoteView = new QuoteView(alertNode);
+    expect(quoteView.dom.classList.contains("md-alert")).toBe(true);
+    expect(quoteView.dom.classList.contains("md-alert-note")).toBe(true);
+
+    const doc = schema.nodes.doc.create(null, [
+      schema.nodes.front_matter.create(null, schema.text("title: demo")),
+      schema.nodes.heading.create({ level: 2 }, schema.text("Heading")),
+      schema.nodes.code_block.create({ info: "ts" }, schema.text("const x = 1;")),
+      createTable(2, 1, ["A", "B"]),
+      schema.nodes.toc.create(),
+      schema.nodes.math_block.create(null, schema.text("E = mc^2")),
+      schema.nodes.paragraph.create(null, [
+        schema.text("hi", [schema.marks.highlight.create()]),
+        schema.text("2", [schema.marks.sup.create()]),
+        schema.text("i", [schema.marks.sub.create()]),
+        schema.nodes.math_inline.create({ tex: "x^2" }),
+        schema.nodes.footnote_ref.create({ label: "1" }),
+      ]),
+    ]);
+
+    const wrap = document.createElement("div");
+    wrap.append(DOMSerializer.fromSchema(schema).serializeFragment(doc.content));
+
+    expect(wrap.querySelector("pre.md-meta-block")).not.toBeNull();
+    expect(wrap.querySelector("h2.md-heading")).not.toBeNull();
+    expect(wrap.querySelector("pre.md-fences")).not.toBeNull();
+    expect(wrap.querySelector("table.md-table")).not.toBeNull();
+    expect(wrap.querySelector(".md-toc")).not.toBeNull();
+    expect(wrap.querySelector(".md-math-block")).not.toBeNull();
+    expect(wrap.querySelector("mark")).not.toBeNull();
+    expect(wrap.querySelector("sup")).not.toBeNull();
+    expect(wrap.querySelector("sub")).not.toBeNull();
+    expect(wrap.querySelector(".md-inline-math")).not.toBeNull();
+    expect(wrap.querySelector(".md-footnote")).not.toBeNull();
+  });
+});

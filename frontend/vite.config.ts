@@ -25,5 +25,5 @@ export default defineConfig({
     // CodeMirror modes load on demand; inlining them would bloat the bundle.
     assetsInlineLimit: (file) => (file.includes("codemirror") ? false : undefined),
   },
-  test: { environment: "jsdom" },
+  test: { environment: "jsdom", exclude: ["**/node_modules/**", "e2e/**"] },
 });
