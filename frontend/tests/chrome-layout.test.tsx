@@ -27,6 +27,7 @@ describe("Typora 1 single-pane chrome", () => {
       undo: () => {},
     }));
 
+    const onToggleSidebar = vi.fn();
     const root = document.createElement("div");
     document.body.append(root);
 
@@ -38,6 +39,7 @@ describe("Typora 1 single-pane chrome", () => {
           onOpenFile={vi.fn()}
           onOpenMatch={vi.fn()}
           selectedText={() => ""}
+          onToggleSidebar={onToggleSidebar}
           onToggleSource={vi.fn()}
           mountEditor={vi.fn()}
           mountSource={vi.fn()}
@@ -65,7 +67,10 @@ describe("Typora 1 single-pane chrome", () => {
 
     const footer = document.querySelector("footer.ty-footer");
     expect(footer).not.toBeNull();
-    expect(footer!.querySelector("#sidebar-btn")?.textContent?.trim()).toBe("<");
+    const sidebarBtn = footer!.querySelector<HTMLButtonElement>("#sidebar-btn");
+    expect(sidebarBtn?.textContent?.trim()).toBe("<");
+    sidebarBtn!.click();
+    expect(onToggleSidebar).toHaveBeenCalledTimes(1);
     expect(footer!.querySelector("#toggle-sourceview-btn")?.textContent?.trim()).toBe("</>");
     expect(footer!.querySelector("#footer-word-count")?.textContent?.trim()).toBe("0 Words");
   });

@@ -203,10 +203,8 @@ export class TauriBackend implements Backend {
     return invoke<string>("new_window");
   }
 
-  async pickFolder(defaultPath?: string): Promise<string | null> {
-    const { open } = await import("@tauri-apps/plugin-dialog");
-    const picked = await open({ directory: true, defaultPath });
-    return typeof picked === "string" ? picked : null;
+  pickFolder(_defaultPath?: string): Promise<string | null> {
+    return invoke<string | null>("pick_folder_dialog");
   }
 
   onThemeChanged(handler: (manifest: ThemeManifest) => void): void {

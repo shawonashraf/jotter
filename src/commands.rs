@@ -358,6 +358,18 @@ pub fn open_path(
 }
 
 #[tauri::command]
+pub fn pick_folder_dialog() -> Result<Option<String>, String> {
+    let Some(dir) = rfd::FileDialog::new().pick_folder() else {
+        return Ok(None);
+    };
+    let canonical = canonicalize_clean(&dir).map_err(|error| error.to_string())?;
+    if !canonical.is_dir() {
+        return Err(format!("not a directory: {}", canonical.display()));
+    }
+    Ok(Some(canonical.display().to_string()))
+}
+
+#[tauri::command]
 pub fn open_folder_dialog(
     window: WebviewWindow,
     state: State<'_, AppState>,

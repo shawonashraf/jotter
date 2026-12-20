@@ -119,6 +119,7 @@ pub fn run() {
             commands::open_file_dialog,
             commands::open_path,
             commands::open_folder_dialog,
+            commands::pick_folder_dialog,
             commands::list_files,
             commands::recent_files,
             commands::save_document,

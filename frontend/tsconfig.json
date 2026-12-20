@@ -11,9 +11,8 @@
     "isolatedModules": true,
     "jsx": "preserve",
     "jsxImportSource": "solid-js",
-    "types": ["vite/client"],
+    "types": ["vite/client", "node"],
     "noEmit": true
   },
-  "include": ["src", "tests"],
-  "exclude": ["src/vendor-plugin.ts", "tests/vendor-posix.test.ts"]
+  "include": ["src", "tests"]
 }

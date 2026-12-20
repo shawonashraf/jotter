@@ -101,6 +101,12 @@ async function start() {
           void backend.openPath(path).catch(report);
         }}
         selectedText={() => ""}
+        onToggleSidebar={() => {
+          const nextFlags: WindowFlags = { ...currentFlags, sidebar: !ui.sidebar };
+          currentFlags = nextFlags;
+          setUi("sidebar", nextFlags.sidebar);
+          void backend.setWindowFlags(nextFlags).catch(report);
+        }}
         onToggleSource={() => {
           const nextFlags: WindowFlags = { ...currentFlags, sourceMode: !ui.sourceMode };
           currentFlags = nextFlags;

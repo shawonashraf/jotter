@@ -12,7 +12,7 @@ import { QuickOpen } from "./QuickOpen";
 import type { Search } from "./search";
 import { SearchPanel } from "./SearchPanel";
 import { Sidebar } from "./Sidebar";
-import { setUi, ui } from "./store";
+import { ui } from "./store";
 import { TableDialog } from "./TableDialog";
 import { WordCount } from "./WordCount";
 
@@ -22,6 +22,7 @@ export interface ChromeProps {
   onOpenFile(path: string): void;
   onOpenMatch(path: string, line: number): void;
   selectedText(): string;
+  onToggleSidebar(): void;
   onToggleSource(): void;
   mountEditor(el: HTMLElement): void;
   mountSource(el: HTMLElement): void;
@@ -64,7 +65,7 @@ export function App(props: ChromeProps) {
           id="sidebar-btn"
           title="Toggle Sidebar (Ctrl+Shift+L)"
           aria-label="Toggle Sidebar"
-          onClick={() => setUi("sidebar", !ui.sidebar)}
+          onClick={() => props.onToggleSidebar()}
         >
           {"<"}
         </button>
