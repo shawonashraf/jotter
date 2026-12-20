@@ -1,17 +1,16 @@
 //! Byte-preserving Markdown document core for jotter.
 //!
-//! The canonical representation is the original UTF-8 source. Parsing records
-//! exact byte spans; serialization of an untouched document returns the
-//! original bytes. Editing replaces one block's span and reparses, so all
-//! untouched bytes (including CRLF, BOM, unusual whitespace, and the final
-//! newline state) are preserved.
+//! Documents are stored as top-level blocks with the exact whitespace bytes
+//! between them. Edits arrive as block-range [`Patch`]es; untouched blocks and
+//! their separators keep their original bytes, and UTF-8 BOM / line-ending
+//! conventions are preserved on save.
+//!
+//! Adapted from Marpora (`crates/core/src/document.rs`, commit
+//! `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
+//! licensed under the Apache License, Version 2.0.
 
-mod block;
 mod document;
 mod error;
-mod line;
-mod parser;
 
-pub use block::{Block, BlockKind};
-pub use document::{Bom, Document, LineEnding};
+pub use document::{Block, Bom, Document, LineEnding, Patch, RemotePatch};
 pub use error::DocumentError;

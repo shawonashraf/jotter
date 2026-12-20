@@ -1,6 +1,20 @@
-use crate::block::Block;
+//! A Markdown document as a list of top-level blocks with the exact bytes between them.
+//!
+//! The editor reports edits as [`Patch`]es that replace a range of blocks with newly
+//! serialized Markdown. Blocks it did not touch keep their original bytes, and so do the
+//! separators around them, so saving rewrites only what the user changed.
+//!
+//! Adapted from Marpora (`crates/core/src/document.rs`, commit
+//! `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
+//! licensed under the Apache License, Version 2.0.
+
+use std::ops::Range;
+
+use jotter_md::pm::Node;
+use jotter_md::{BLOCK_SEP, Flavor, block_spans, parse};
+use serde::{Deserialize, Serialize};
+
 use crate::error::DocumentError;
-use crate::parser::parse_blocks;
 
 /// Byte-order mark preserved by the document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -26,13 +40,47 @@ pub enum LineEnding {
     None,
 }
 
-/// A Markdown document whose canonical representation is its original source.
+/// One top-level block and the exact separator bytes that follow it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Block {
+    /// Source of the block, without trailing blank lines.
+    pub text: String,
+    /// Whitespace after the block, up to the next block (or end of file).
+    pub sep: String,
+}
+
+/// An edit from the editor: replace `delete` blocks starting at `start` with `insert`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Patch {
+    pub base_version: u64,
+    pub start: usize,
+    pub delete: usize,
+    pub insert: Vec<String>,
+}
+
+/// An edit made outside the editor (external file change), for the editor to apply.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RemotePatch {
+    pub version: u64,
+    pub start: usize,
+    pub delete: usize,
+    /// ProseMirror JSON for the inserted blocks.
+    pub insert: Vec<Node>,
+}
+
+/// A Markdown document whose untouched blocks and file metadata stay byte-identical.
 #[derive(Debug, Clone)]
 pub struct Document {
+    /// Cached canonical UTF-8 source without BOM, kept in sync with `lead` and `blocks`.
     source: String,
+    lead: String,
+    blocks: Vec<Block>,
     bom: Option<Bom>,
     line_ending: LineEnding,
-    blocks: Vec<crate::block::Block>,
+    version: u64,
+    saved_version: u64,
 }
 
 impl Document {
@@ -49,7 +97,7 @@ impl Document {
             error_len: error.error_len(),
         })?;
 
-        Ok(Self::from_parts(source.to_string(), bom))
+        Ok(Self::from_parts(source.to_owned(), bom))
     }
 
     /// Create a document from valid UTF-8 without a BOM.
@@ -58,17 +106,21 @@ impl Document {
     }
 
     fn from_parts(source: String, bom: Option<Bom>) -> Self {
+        let spans = block_spans(&source, &Flavor::default());
+        let (lead, blocks) = split_spans(&source, &spans);
         let line_ending = detect_line_ending(&source);
-        let blocks = parse_blocks(&source);
         Self {
             source,
+            lead,
+            blocks,
             bom,
             line_ending,
-            blocks,
+            version: 0,
+            saved_version: 0,
         }
     }
 
-    /// Serialize back to the original bytes when untouched.
+    /// Serialize back to the exact original bytes when untouched.
     pub fn to_bytes(&self) -> Vec<u8> {
         let bom_len = self.bom.map_or(0, |bom| bom.bytes().len());
         let mut bytes = Vec::with_capacity(bom_len + self.source.len());
@@ -79,7 +131,7 @@ impl Document {
         bytes
     }
 
-    /// Editable source, excluding the BOM.
+    /// Cached canonical UTF-8 source, excluding the BOM.
     pub fn as_str(&self) -> &str {
         &self.source
     }
@@ -93,78 +145,131 @@ impl Document {
     }
 
     pub fn has_final_newline(&self) -> bool {
-        self.source.ends_with('\n') || self.source.ends_with('\r')
+        self.source.ends_with(['\n', '\r'])
     }
 
     pub fn blocks(&self) -> &[Block] {
         &self.blocks
     }
 
-    pub fn block(&self, index: usize) -> Option<&Block> {
-        self.blocks.get(index)
+    pub fn version(&self) -> u64 {
+        self.version
     }
 
-    pub fn block_text(&self, index: usize) -> Option<&str> {
-        self.blocks
-            .get(index)
-            .map(|block| &self.source[block.span.clone()])
+    pub fn is_dirty(&self) -> bool {
+        self.version != self.saved_version
     }
 
-    pub fn source_len(&self) -> usize {
-        self.source.len()
+    pub fn mark_saved(&mut self, version: u64) {
+        self.saved_version = version;
     }
 
-    /// Replace one block's source span and reparse the document.
-    ///
-    /// Replacement line endings are normalized to the document's style. When
-    /// the original block ended with a line terminator, the replacement is
-    /// kept terminated so following blocks do not shift into it.
-    pub fn replace_block(
-        &mut self,
-        index: usize,
-        markdown: &str,
-    ) -> Result<(), DocumentError> {
-        let block = self
-            .blocks
-            .get(index)
-            .ok_or(DocumentError::BlockIndexOutOfBounds {
-                index,
-                len: self.blocks.len(),
-            })?;
-        let span = block.span.clone();
-
-        if markdown.chars().any(|character| {
-            character == '\0'
-                || (character.is_control()
-                    && character != '\n'
-                    && character != '\r'
-                    && character != '\t')
-        }) {
-            return Err(DocumentError::InvalidReplacement(
-                "control bytes other than tab/newline are not allowed",
-            ));
+    /// Apply an edit from the editor, preserving untouched blocks and normalizing
+    /// inserted newlines to the document's line-ending style. Returns the new version.
+    pub fn apply(&mut self, patch: &Patch) -> Result<u64, DocumentError> {
+        if patch.base_version != self.version {
+            return Err(DocumentError::StaleVersion {
+                base: patch.base_version,
+                current: self.version,
+            });
+        }
+        let end = match patch.start.checked_add(patch.delete) {
+            Some(end) if end <= self.blocks.len() => end,
+            _ => {
+                return Err(DocumentError::OutOfRange {
+                    start: patch.start,
+                    delete: patch.delete,
+                    len: self.blocks.len(),
+                });
+            }
+        };
+        for md in &patch.insert {
+            validate_markdown(md)?;
         }
 
-        let had_terminator = self.source[span.clone()].ends_with(['\n', '\r']);
-        let mut replacement = normalize_newlines(markdown, self.preferred_newline());
-        if had_terminator
-            && !replacement.is_empty()
-            && !replacement.ends_with(['\n', '\r'])
+        let old_len = self.blocks.len();
+        let newline = self.preferred_newline();
+        let block_sep = normalize_newlines(BLOCK_SEP, newline);
+        let at_end = end == old_len;
+        // Whatever followed the replaced range (a separator or the file tail) carries over
+        // to whatever now ends the range.
+        let carried = match (patch.delete, at_end) {
+            (0, false) => None,
+            (0, true) if old_len > 0 => Some(std::mem::replace(
+                &mut self.blocks[old_len - 1].sep,
+                block_sep.clone(),
+            )),
+            (0, true) => None,
+            (_, _) => Some(self.blocks[end - 1].sep.clone()),
+        };
+        let inserted: Vec<Block> = patch
+            .insert
+            .iter()
+            .map(|md| Block {
+                text: normalize_newlines(md, newline),
+                sep: block_sep.clone(),
+            })
+            .collect();
+        let count = inserted.len();
+        self.blocks.splice(patch.start..end, inserted);
+
+        let range_end = patch.start + count;
+        if let Some(sep) = carried
+            && range_end > 0
         {
-            replacement.push_str(self.preferred_newline());
+            self.blocks[range_end - 1].sep = sep;
         }
+        if !self.blocks.is_empty() {
+            self.keep_apart(
+                patch.start.saturating_sub(1),
+                range_end.min(self.blocks.len() - 1),
+                newline,
+            );
+        } else {
+            self.lead.clear();
+        }
+        self.sync_source();
+        self.version += 1;
+        Ok(self.version)
+    }
 
-        let mut source = String::with_capacity(
-            self.source.len() - (span.end - span.start) + replacement.len(),
-        );
-        source.push_str(&self.source[..span.start]);
-        source.push_str(&replacement);
-        source.push_str(&self.source[span.end..]);
+    /// Replace the whole source (an external change) and return the minimal
+    /// block-range [`RemotePatch`] for the editor to apply.
+    pub fn replace_all(
+        &mut self,
+        new_source: &str,
+        flavor: &Flavor,
+    ) -> Result<RemotePatch, DocumentError> {
+        validate_markdown(new_source)?;
 
-        self.line_ending = detect_line_ending(&source);
-        self.blocks = parse_blocks(&source);
-        self.source = source;
-        Ok(())
+        let parsed = parse(new_source, flavor);
+        let (lead, blocks) = split_spans(new_source, &parsed.blocks);
+        let old: Vec<&str> = self.blocks.iter().map(|b| b.text.as_str()).collect();
+        let new: Vec<&str> = blocks.iter().map(|b| b.text.as_str()).collect();
+        let prefix = old.iter().zip(&new).take_while(|(a, b)| a == b).count();
+        let max_suffix = old.len().min(new.len()) - prefix;
+        let suffix = old
+            .iter()
+            .rev()
+            .zip(new.iter().rev())
+            .take(max_suffix)
+            .take_while(|(a, b)| a == b)
+            .count();
+
+        let insert = parsed.doc.content[prefix..new.len() - suffix].to_vec();
+        let next_version = self.version + 1;
+        let patch = RemotePatch {
+            version: next_version,
+            start: prefix,
+            delete: old.len() - prefix - suffix,
+            insert,
+        };
+        self.lead = lead;
+        self.blocks = blocks;
+        self.source = new_source.to_owned();
+        self.line_ending = detect_line_ending(&self.source);
+        self.version = next_version;
+        Ok(patch)
     }
 
     fn preferred_newline(&self) -> &'static str {
@@ -175,6 +280,72 @@ impl Document {
             LineEnding::Mixed => first_newline(&self.source).unwrap_or("\n"),
         }
     }
+
+    fn sync_source(&mut self) {
+        let len = self.lead.len()
+            + self
+                .blocks
+                .iter()
+                .map(|b| b.text.len() + b.sep.len())
+                .sum::<usize>();
+        let mut out = String::with_capacity(len);
+        out.push_str(&self.lead);
+        for block in &self.blocks {
+            out.push_str(&block.text);
+            out.push_str(&block.sep);
+        }
+        self.line_ending = detect_line_ending(&out);
+        self.source = out;
+    }
+
+    /// Make sure adjacent blocks in `first..=last` cannot merge when the separator
+    /// between them has no blank line (e.g. `# H\ntext` in the original).
+    fn keep_apart(&mut self, first: usize, last: usize, newline: &str) {
+        let blank = normalize_newlines(BLOCK_SEP, newline);
+        for i in first..last {
+            let (a, b) = (&self.blocks[i], &self.blocks[i + 1]);
+            let has_blank = count_line_breaks(&a.sep) >= 2;
+            if !has_blank && !(self_contained(&a.text) || self_contained(&b.text)) {
+                self.blocks[i].sep = blank.clone();
+            }
+        }
+    }
+}
+
+/// Blocks that neither absorb the next line nor get absorbed by the previous one
+/// (they interrupt paragraphs), so a single newline next to them is safe.
+/// `$$` math is not one of them: comrak parses it inside a paragraph.
+fn self_contained(md: &str) -> bool {
+    let t = md.trim_start();
+    (t.starts_with('#') && !t.contains(['\n', '\r'])) || t.starts_with("```") || t.starts_with("~~~")
+}
+
+fn validate_markdown(markdown: &str) -> Result<(), DocumentError> {
+    if markdown
+        .chars()
+        .any(|ch| ch.is_control() && !matches!(ch, '\n' | '\r' | '\t'))
+    {
+        return Err(DocumentError::InvalidReplacement(
+            "control bytes other than tab/newline are not allowed",
+        ));
+    }
+    Ok(())
+}
+
+fn split_spans(src: &str, spans: &[Range<usize>]) -> (String, Vec<Block>) {
+    let lead = spans.first().map_or(src, |s| &src[..s.start]).to_owned();
+    let blocks = spans
+        .iter()
+        .enumerate()
+        .map(|(i, span)| {
+            let next = spans.get(i + 1).map_or(src.len(), |s| s.start);
+            Block {
+                text: src[span.clone()].to_owned(),
+                sep: src[span.end..next].to_owned(),
+            }
+        })
+        .collect();
+    (lead, blocks)
 }
 
 fn normalize_newlines(markdown: &str, newline: &str) -> String {
@@ -184,6 +355,30 @@ fn normalize_newlines(markdown: &str, newline: &str) -> String {
     } else {
         lf_normalized.replace('\n', newline)
     }
+}
+
+fn count_line_breaks(text: &str) -> usize {
+    let bytes = text.as_bytes();
+    let mut count = 0;
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'\r' => {
+                count += 1;
+                index += if bytes.get(index + 1) == Some(&b'\n') {
+                    2
+                } else {
+                    1
+                };
+            }
+            b'\n' => {
+                count += 1;
+                index += 1;
+            }
+            _ => index += 1,
+        }
+    }
+    count
 }
 
 fn first_newline(source: &str) -> Option<&'static str> {

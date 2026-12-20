@@ -5,7 +5,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::SystemTime;
 
-use jotter_document_core::Document;
+use jotter_document_core::{Document, Patch};
 use jotter_file_service::{
     ExternalChange, FileError, FileMetadata, FileService, FileSystem, FileStamp, RealFileSystem,
 };
@@ -92,9 +92,16 @@ fn save_is_atomic_and_round_trips_bytes() {
     let paragraph = document
         .blocks()
         .iter()
-        .position(|block| matches!(block.kind(), jotter_document_core::BlockKind::Paragraph))
+        .position(|block| block.text.starts_with("A paragraph"))
         .unwrap();
-    document.replace_block(paragraph, "Edited paragraph.").unwrap();
+    document
+        .apply(&Patch {
+            base_version: document.version(),
+            start: paragraph,
+            delete: 1,
+            insert: vec!["Edited paragraph.".into()],
+        })
+        .unwrap();
 
     let new_stamp = service.save(&path, &document, &loaded.stamp).unwrap();
 
@@ -117,7 +124,14 @@ fn stale_save_returns_conflict_and_does_not_overwrite() {
     let loaded = service.read(&path).unwrap();
     fs::write(&path, "external edit\n").unwrap();
     let mut document = loaded.document.clone();
-    document.replace_block(0, "my edit").unwrap();
+    document
+        .apply(&Patch {
+            base_version: document.version(),
+            start: 0,
+            delete: 1,
+            insert: vec!["my edit".into()],
+        })
+        .unwrap();
 
     let error = service.save(&path, &document, &loaded.stamp).unwrap_err();
 
@@ -134,7 +148,14 @@ fn saving_after_external_delete_reports_deleted() {
     let loaded = service.read(&path).unwrap();
     fs::remove_file(&path).unwrap();
     let mut document = loaded.document.clone();
-    document.replace_block(0, "my edit").unwrap();
+    document
+        .apply(&Patch {
+            base_version: document.version(),
+            start: 0,
+            delete: 1,
+            insert: vec!["my edit".into()],
+        })
+        .unwrap();
 
     let error = service.save(&path, &document, &loaded.stamp).unwrap_err();
 
@@ -217,7 +238,14 @@ fn failed_atomic_save_preserves_the_previous_file() {
     let mut service = FileService::new(fs_impl, vec![temp.path().to_path_buf()], 10);
     let loaded = service.read(&path).unwrap();
     let mut document = loaded.document.clone();
-    document.replace_block(0, "replacement").unwrap();
+    document
+        .apply(&Patch {
+            base_version: document.version(),
+            start: 0,
+            delete: 1,
+            insert: vec!["replacement".into()],
+        })
+        .unwrap();
 
     let result = service.save(&path, &document, &loaded.stamp);
 

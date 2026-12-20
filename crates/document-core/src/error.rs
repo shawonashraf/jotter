@@ -9,8 +9,15 @@ pub enum DocumentError {
         error_len: Option<usize>,
     },
 
-    #[error("block index {index} is out of bounds for {len} blocks")]
-    BlockIndexOutOfBounds { index: usize, len: usize },
+    #[error("patch is based on version {base} but the document is at {current}")]
+    StaleVersion { base: u64, current: u64 },
+
+    #[error("block range {start}+{delete} is outside the document ({len} blocks)")]
+    OutOfRange {
+        start: usize,
+        delete: usize,
+        len: usize,
+    },
 
     #[error("invalid replacement Markdown: {0}")]
     InvalidReplacement(&'static str),

@@ -2170,7 +2170,9 @@ dependencies = [
 name = "jotter-document-core"
 version = "0.1.0"
 dependencies = [
- "tempfile",
+ "jotter-md",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
 ]
 
