@@ -320,7 +320,14 @@ async function start() {
     source?.setReadOnly(flags.readOnly);
     if (flags.sourceMode !== prevSource && source) {
       const action = flags.sourceMode ? source.enter() : source.exit();
-      void action.then(() => search.retarget(), report);
+      void action.then(
+        () => search.retarget(),
+        (err) => {
+          report(err);
+          currentFlags = { ...currentFlags, sourceMode: prevSource };
+          setUi("sourceMode", prevSource);
+        },
+      );
     }
   };
 

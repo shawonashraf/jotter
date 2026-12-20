@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import { vendorFile, walkPosix } from "../src/vendor-plugin";
@@ -40,5 +40,11 @@ describe("vendor-plugin Windows POSIX handling", () => {
     for (const rel of [...mathjaxFiles, ...fontFiles]) {
       expect(rel).not.toContain("\\");
     }
+  });
+
+  it("codemirror_loader_uses_csp_safe_external_script_src_without_inline_code", () => {
+    const cmSource = readFileSync(resolve(import.meta.dirname, "../src/cm.ts"), "utf8");
+    expect(cmSource).toContain("script.src = url");
+    expect(cmSource).not.toMatch(/script\.(text|textContent|innerHTML)\s*=/);
   });
 });
