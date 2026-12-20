@@ -160,39 +160,42 @@ export class DocSync {
     this.version = version;
   }
 
-  /** Send any pending blockwise edit to Rust immediately. */
+  /** Send all pending blockwise edits to Rust immediately before returning. */
   async flush(): Promise<void> {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    while (this.inflight) await this.inflight;
-    const doc = this.view ? this.view.state.doc : this.readDoc?.() ?? null;
-    if (!doc) return;
-    const range = diffBlocks(this.synced, doc);
-    if (!range) return;
-    const jsonNodes = range.insert.map((node) => node.toJSON() as PMNodeJson);
-    const patch: Patch = {
-      baseVersion: this.version,
-      start: range.start,
-      delete: range.delete,
-      insert: this.serialize(jsonNodes),
-    };
-    this.inflight = this.backend
-      .applyPatch(patch)
-      .then((res) => {
-        this.version = res.version;
-        this.synced = doc;
-        this.onDirtyChange?.(res.dirty);
-      })
-      .catch(async () => {
-        await this.resync();
-      });
-    try {
-      await this.inflight;
-    } finally {
-      this.inflight = null;
+    while (true) {
+      while (this.inflight) await this.inflight;
+      const doc = this.view ? this.view.state.doc : this.readDoc?.() ?? null;
+      if (!doc) return;
+      const range = diffBlocks(this.synced, doc);
+      if (!range) return;
+      const jsonNodes = range.insert.map((node) => node.toJSON() as PMNodeJson);
+      const patch: Patch = {
+        baseVersion: this.version,
+        start: range.start,
+        delete: range.delete,
+        insert: this.serialize(jsonNodes),
+      };
+      let failed = false;
+      this.inflight = this.backend
+        .applyPatch(patch)
+        .then((res) => {
+          this.version = res.version;
+          this.synced = doc;
+          this.onDirtyChange?.(res.dirty);
+        })
+        .catch(async () => {
+          failed = true;
+          await this.resync();
+        });
+      try {
+        await this.inflight;
+      } finally {
+        this.inflight = null;
+      }
+      if (failed) return;
     }
-    const latest = this.view ? this.view.state.doc : this.readDoc?.() ?? null;
-    if (latest && latest !== this.synced) this.schedule();
   }
 
   private schedule(): void {

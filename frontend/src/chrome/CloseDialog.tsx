@@ -6,6 +6,7 @@ import { setUi, ui } from "./store";
 
 export interface CloseHandlers {
   onCloseRequested(): void;
+  confirmIfDirty(onProceed: () => Promise<void>): void;
   requestNewDocument(onProceed: () => Promise<void>): void;
   handleSave(): Promise<void>;
   handleDiscard(): Promise<void>;
@@ -13,9 +14,10 @@ export interface CloseHandlers {
 }
 
 /**
- * Coordinates `close-requested` and dirty `File -> New` prompts with a re-entrancy
- * guard so duplicate events cannot stack dialogs and a failed or cancelled save
- * never discards unsaved work.
+ * Coordinates `close-requested` and dirty in-window navigation (`File -> New`,
+ * opening another file from the sidebar) with a re-entrancy guard so duplicate
+ * events cannot stack dialogs and a failed or cancelled save never discards
+ * unsaved work.
  */
 export function createCloseHandlers(
   backend: Backend,
@@ -23,42 +25,45 @@ export function createCloseHandlers(
   isDirty: () => boolean,
 ): CloseHandlers {
   let promptOpen = false;
-  let pendingNew: (() => Promise<void>) | null = null;
+  let pendingAction: (() => Promise<void>) | null = null;
 
   const finish = () => {
     setUi("closeDialog", false);
     promptOpen = false;
-    pendingNew = null;
+    pendingAction = null;
+  };
+
+  const confirmIfDirty = (onProceed: () => Promise<void>) => {
+    if (!isDirty()) {
+      void onProceed().catch(report);
+      return;
+    }
+    if (promptOpen || ui.closeDialog) return;
+    pendingAction = onProceed;
+    promptOpen = true;
+    setUi("closeDialog", true);
   };
 
   return {
     onCloseRequested() {
       if (promptOpen || ui.closeDialog) return;
-      pendingNew = null;
+      pendingAction = null;
       promptOpen = true;
       setUi("closeDialog", true);
     },
-    requestNewDocument(onProceed: () => Promise<void>) {
-      if (!isDirty()) {
-        void onProceed().catch(report);
-        return;
-      }
-      if (promptOpen || ui.closeDialog) return;
-      pendingNew = onProceed;
-      promptOpen = true;
-      setUi("closeDialog", true);
-    },
+    confirmIfDirty,
+    requestNewDocument: confirmIfDirty,
     async handleSave() {
-      const nextNew = pendingNew;
+      const nextAction = pendingAction;
       try {
         try {
           await save();
         } catch (err) {
           report(err);
         }
-        if (nextNew) {
+        if (nextAction) {
           if (!isDirty()) {
-            await nextNew();
+            await nextAction();
           }
         } else if (!isDirty()) {
           await backend.confirmClose();
@@ -70,10 +75,10 @@ export function createCloseHandlers(
       }
     },
     async handleDiscard() {
-      const nextNew = pendingNew;
+      const nextAction = pendingAction;
       try {
-        if (nextNew) {
-          await nextNew();
+        if (nextAction) {
+          await nextAction();
         } else {
           await backend.confirmClose();
         }
@@ -82,9 +87,9 @@ export function createCloseHandlers(
       }
     },
     async handleCancel() {
-      const nextNew = pendingNew;
+      const nextAction = pendingAction;
       try {
-        if (!nextNew) {
+        if (!nextAction) {
           await backend.cancelClose();
         }
       } finally {

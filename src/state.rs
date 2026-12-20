@@ -190,9 +190,9 @@ impl AppState {
     }
 
     /// Like [`Self::plan_open_target`], except when `prefer_current` is `true`
-    /// (e.g. clicking a file in the sidebar or Quick Open) a clean open window
-    /// is reused in place instead of spawning a new window. Dirty windows still
-    /// open a new window so unsaved edits are never discarded.
+    /// (e.g. clicking a file in the sidebar or Quick Open) the current window is
+    /// always reused in place (after the caller handles any unsaved-changes prompt)
+    /// instead of spawning a new window.
     pub fn plan_open_target_in_current(
         &self,
         focused_label: &str,
@@ -216,7 +216,7 @@ impl AppState {
         }
 
         if let Some(session) = sessions.get(focused_label)
-            && (session.is_pristine_untitled() || (prefer_current && !session.document.is_dirty()))
+            && (prefer_current || session.is_pristine_untitled())
         {
             return OpenTarget::ReuseCurrent(focused_label.to_string());
         }

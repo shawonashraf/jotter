@@ -281,12 +281,21 @@ describe("Typora 1 single-pane chrome", () => {
     expect(onNew).toHaveBeenCalledTimes(1);
     expect(ui.closeDialog).toBe(false);
 
-    // Dirty window: opens confirmation dialog; Don't Save resets without closing window.
+    // Dirty window: opens confirmation dialog; Don't Save runs action without closing window.
     setUi({ dirty: true, path: "/notes/a.md" });
-    handlers.requestNewDocument(onNew);
+    handlers.confirmIfDirty(onNew);
     expect(ui.closeDialog).toBe(true);
     await handlers.handleDiscard();
     expect(onNew).toHaveBeenCalledTimes(2);
+    expect(confirmClose).not.toHaveBeenCalled();
+    expect(ui.closeDialog).toBe(false);
+
+    // Dirty window + Save: saves first and proceeds in-window without closing.
+    setUi({ dirty: true, path: "/notes/a.md" });
+    handlers.confirmIfDirty(onNew);
+    expect(ui.closeDialog).toBe(true);
+    await handlers.handleSave();
+    expect(onNew).toHaveBeenCalledTimes(3);
     expect(confirmClose).not.toHaveBeenCalled();
     expect(ui.closeDialog).toBe(false);
   });

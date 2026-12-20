@@ -100,8 +100,8 @@ fn open_file_reuses_pristine_untitled_window_else_opens_new_window() {
         OpenTarget::ReuseCurrent("main".to_string())
     );
 
-    // If the current window has unsaved edits, `prefer_current = true` still opens a new window
-    // rather than discarding dirty changes.
+    // Sidebar / Quick Open (`prefer_current = true`) reuses the current window in place
+    // even when dirty (the frontend prompts Save / Don't Save / Cancel before calling open_path).
     {
         let mut sessions = state.sessions.lock().unwrap();
         let main = sessions.get_mut("main").unwrap();
@@ -115,10 +115,9 @@ fn open_file_reuses_pristine_untitled_window_else_opens_new_window() {
             .unwrap();
         assert!(main.document.is_dirty());
     }
-    let target_dirty_sidebar = state.plan_open_target_in_current("main", &file_b, true);
-    assert!(
-        matches!(target_dirty_sidebar, OpenTarget::NewWindow(ref label) if label.starts_with("doc-")),
-        "expected NewWindow when current window is dirty, got {target_dirty_sidebar:?}"
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::ReuseCurrent("main".to_string())
     );
 
     // If file_b is already open in another window, `prefer_current = true` focuses that window.
