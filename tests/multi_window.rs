@@ -2,10 +2,12 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
+use jotter::app::open_startup_file;
 use jotter::commands::apply_reload_to_session;
 use jotter::menu::TOP_LEVEL_MENUS;
 use jotter::settings::{Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
+use jotter::windows::window_title;
 use jotter_document_core::{Document, Patch};
 use jotter_file_service::FileService;
 use jotter_md::Flavor;
@@ -288,4 +290,34 @@ fn update_settings_persists_before_mutating_and_resets_default_themes_dir() {
     };
     state.apply_settings_update(cleared_empty).unwrap();
     assert_eq!(*state.themes_dir.lock().unwrap(), default_themes);
+}
+
+#[test]
+fn open_startup_file_loads_valid_markdown_and_rejects_sensitive_or_missing() {
+    let temp = tempfile::tempdir().unwrap();
+    let state = AppState::new(temp.path().to_path_buf(), Settings::default(), None, false);
+
+    // Missing file and directory are rejected without touching main.
+    let missing = temp.path().join("does-not-exist.md");
+    assert!(open_startup_file(&state, missing.as_os_str()).is_err());
+    assert!(open_startup_file(&state, temp.path().as_os_str()).is_err());
+    assert!(state.sessions.lock().unwrap().get("main").unwrap().path.is_none());
+
+    // Sensitive file (.ssh/id_rsa) is rejected without touching main.
+    let ssh_dir = temp.path().join(".ssh");
+    fs::create_dir_all(&ssh_dir).unwrap();
+    let key_file = ssh_dir.join("id_rsa");
+    fs::write(&key_file, "synthetic-key\n").unwrap();
+    assert!(open_startup_file(&state, key_file.as_os_str()).is_err());
+    assert!(state.sessions.lock().unwrap().get("main").unwrap().path.is_none());
+
+    // Valid synthetic Markdown file loads into "main" with expected window title.
+    let note = temp.path().join("synthetic.md");
+    fs::write(&note, "# Hello\n\nBody.\n").unwrap();
+    assert!(open_startup_file(&state, note.as_os_str()).unwrap());
+    let sessions = state.sessions.lock().unwrap();
+    let main = sessions.get("main").unwrap();
+    assert_eq!(main.document.as_str(), "# Hello\n\nBody.\n");
+    assert!(main.stamp.is_some());
+    assert_eq!(window_title(main), "synthetic.md — jotter");
 }

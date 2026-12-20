@@ -52,9 +52,11 @@ cargo +stable clippy --workspace --all-targets --offline
 cargo test --workspace --offline
 cargo build -p jotter --offline
 
-# End-to-end Playwright suite (optionally auditing an external Typora 1 theme corpus)
+# End-to-end Playwright suite (optionally auditing external Typora 1 theme corpora)
 $env:NO_PROXY="127.0.0.1,localhost"; $env:no_proxy="127.0.0.1,localhost"
 $env:JOTTER_THEME_CORPUS_DIR="C:\path\to\staged-themes"
+# Optional: set JOTTER_TYPORA_THEMES_DIR to a local Typora 1 themes directory to include built-in themes
+$env:JOTTER_TYPORA_THEMES_DIR="C:\path\to\typora\resources\style\themes"
 pnpm --dir frontend test:e2e
 
 # Windows native host UIA gate (7 menus, Preferences/About, File -> New multi-window, clean exit)

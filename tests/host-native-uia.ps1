@@ -1,6 +1,6 @@
-param(
+﻿param(
   [string]$AppPath = (Join-Path $PSScriptRoot "..\target\debug\jotter.exe"),
-  [string]$EvidenceDir = (Join-Path $PSScriptRoot "..\docs\evidence")
+  [string]$EvidenceDir = (Join-Path $env:TEMP "jotter-uia-evidence")
 )
 
 $ErrorActionPreference = "Stop"
@@ -110,7 +110,7 @@ function Start-Jotter {
   if (-not (Test-Path $AppPath)) {
     throw "jotter executable not found at $AppPath"
   }
-  $script:process = Start-Process -FilePath $AppPath -PassThru
+  $script:process = Start-Process -FilePath $AppPath -ArgumentList @($fixturePath) -PassThru
   $script:window = Get-MainWindow
   $script:mainHwnd = [IntPtr]$script:window.Current.NativeWindowHandle
   Wait-MainMenu
@@ -357,7 +357,11 @@ function Test-AuxWindow([string]$menu, [string]$item, [string]$title, [string]$s
 try {
   Start-Jotter
   $mainPid = $script:process.Id
-  $script:results.Add("PASS main window appeared: '$($script:window.Current.Name)' (pid=$mainPid)")
+  $expectedTitle = "synthetic-fixture.md $([char]0x2014) jotter"
+  if ($script:window.Current.Name -ne $expectedTitle) {
+    throw "expected main window title '$expectedTitle', got '$($script:window.Current.Name)'"
+  }
+  $script:results.Add("PASS main window opened fixture: '$($script:window.Current.Name)' (pid=$mainPid)")
   $null = Save-WindowPng $script:window "host-native-main.png"
 
   # 1. Verify all 7 native Typora 1 OS menus exist and open.

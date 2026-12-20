@@ -25,7 +25,6 @@ declare global {
 }
 
 const DEFAULT_CORPUS_DIR = "C:\\Users\\Shawon\\Projects\\typora-rust-spikes\\spikes\\002-theme-compat\\staged-themes";
-const DEFAULT_TYPORA_THEMES_DIR = "C:\\Users\\Shawon\\AppData\\Local\\Programs\\Typora\\resources\\style\\themes";
 const REPORT_PATH = path.resolve(process.cwd(), "..", "docs", "evidence", "theme-corpus-report.json");
 const THEME_ORIGIN = "http://jotter-theme.localhost";
 const APP_ORIGIN = "http://127.0.0.1:1420";
@@ -115,12 +114,12 @@ interface ResolvedTheme {
 
 function resolveCorpusThemes(): ResolvedTheme[] {
   const corpusDir = process.env.JOTTER_THEME_CORPUS_DIR || DEFAULT_CORPUS_DIR;
-  const typoraDir = process.env.JOTTER_TYPORA_THEMES_DIR || DEFAULT_TYPORA_THEMES_DIR;
+  const typoraDir = process.env.JOTTER_TYPORA_THEMES_DIR?.trim() ?? "";
   const roots: { dir: string; sourceGroup: "staged-themes" | "typora-runtime-themes" }[] = [];
   if (fs.existsSync(corpusDir)) {
     roots.push({ dir: path.resolve(corpusDir), sourceGroup: "staged-themes" });
   }
-  if (fs.existsSync(typoraDir) && path.resolve(typoraDir) !== path.resolve(corpusDir)) {
+  if (typoraDir && fs.existsSync(typoraDir) && path.resolve(typoraDir) !== path.resolve(corpusDir)) {
     roots.push({ dir: path.resolve(typoraDir), sourceGroup: "typora-runtime-themes" });
   }
 
@@ -596,6 +595,19 @@ test.describe("Unmodified Typora 1 theme cascade and 12-theme corpus audit", () 
           issues.push(`unexpected inline theme <style> count: ${wysiwygData.inlineRewrittenStyleCount}`);
         }
         if (activeErrors.length > 0) issues.push(`page errors: ${activeErrors.join("; ")}`);
+        if (wysiwygData.horizontalOverflow.document) {
+          issues.push(
+            `horizontal overflow on document (${wysiwygData.horizontalOverflow.docScrollWidth} > ${wysiwygData.horizontalOverflow.docClientWidth})`,
+          );
+        }
+        if (wysiwygData.horizontalOverflow.content) {
+          issues.push(
+            `horizontal overflow on content (${wysiwygData.horizontalOverflow.contentScrollWidth} > ${wysiwygData.horizontalOverflow.contentClientWidth})`,
+          );
+        }
+        if (activeMissingAssets.length > 0) {
+          issues.push(`missing local assets: ${[...new Set(activeMissingAssets)].join(", ")}`);
+        }
         if (theme.name === "pixyll") {
           if (sourceModeStyles.headerColor !== "rgb(66, 139, 202)") {
             issues.push(`pixyll .cm-header color expected rgb(66, 139, 202), got ${sourceModeStyles.headerColor}`);
@@ -656,8 +668,9 @@ test.describe("Unmodified Typora 1 theme cascade and 12-theme corpus audit", () 
     fs.mkdirSync(path.dirname(REPORT_PATH), { recursive: true });
     fs.writeFileSync(REPORT_PATH, `${JSON.stringify(report, null, 2)}\n`, "utf8");
 
-    expect(reportThemes.length).toBe(TARGET_THEMES.length);
-    expect(distinctSignatures.size).toBeGreaterThanOrEqual(8);
+    const expectedCount = process.env.JOTTER_TYPORA_THEMES_DIR?.trim() ? TARGET_THEMES.length : themes.length;
+    expect(reportThemes.length).toBe(expectedCount);
+    expect(distinctSignatures.size).toBe(reportThemes.length);
 
     const failures = reportThemes
       .filter((entry) => entry.status === "fail")

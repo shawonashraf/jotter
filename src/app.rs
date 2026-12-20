@@ -1,7 +1,8 @@
 //! Tauri 2 application bootstrap registering custom protocols, multi-window
 //! state, native Typora 1 menus, and IPC commands.
 
-use std::path::PathBuf;
+use std::ffi::OsStr;
+use std::path::{Path, PathBuf};
 
 use tauri::Manager;
 
@@ -9,8 +10,39 @@ use crate::commands;
 use crate::menu;
 use crate::protocols;
 use crate::settings::SettingsFile;
-use crate::state::AppState;
+use crate::state::{AppState, absolute_path, canonicalize_clean, lock};
 use crate::windows;
+
+/// Validate and load a CLI startup Markdown file path into the initial `"main"` window.
+/// Rejects missing paths, directories, and sensitive paths without modifying `"main"`.
+pub fn open_startup_file(state: &AppState, raw_arg: &OsStr) -> Result<bool, String> {
+    if raw_arg.is_empty() {
+        return Ok(false);
+    }
+    let abs = absolute_path(Path::new(raw_arg))?;
+    if !abs.is_file() {
+        return Err(format!("startup path is not a file: {}", abs.display()));
+    }
+    let canonical = canonicalize_clean(&abs).map_err(|error| error.to_string())?;
+    if jotter_ipc::is_sensitive_path(&canonical) {
+        return Err(format!("refusing sensitive startup path: {}", canonical.display()));
+    }
+    state.approve_path_parent(&canonical)?;
+    lock(&state.ipc)?
+        .validate_path(&canonical)
+        .map_err(|error| error.to_string())?;
+    let loaded = lock(&state.files)?
+        .read(&canonical)
+        .map_err(|error| error.to_string())?;
+    let mut sessions = lock(&state.sessions)?;
+    let main = sessions
+        .get_mut("main")
+        .ok_or_else(|| "main window session not found".to_string())?;
+    main.path = Some(loaded.path);
+    main.document = loaded.document;
+    main.stamp = Some(loaded.stamp);
+    Ok(true)
+}
 
 pub fn run() {
     tauri::Builder::default()
@@ -97,6 +129,10 @@ pub fn run() {
                 {
                     main.workspace_root = Some(root);
                 }
+            }
+
+            if let Some(arg) = std::env::args_os().nth(1) {
+                let _ = open_startup_file(&state, &arg);
             }
 
             app.manage(state);

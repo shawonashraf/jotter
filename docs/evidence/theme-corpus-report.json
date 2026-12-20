@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T01:35:17.803Z",
+  "generatedAt": "2026-12-20T01:43:49.450Z",
   "viewport": {
     "width": 1200,
     "height": 900
@@ -56,8 +56,8 @@
             "content": false,
             "docScrollWidth": 1200,
             "docClientWidth": 1200,
-            "contentScrollWidth": 983,
-            "contentClientWidth": 983
+            "contentScrollWidth": 964,
+            "contentClientWidth": 964
           },
           "blockedRemoteRequests": [],
           "missingLocalAssets": [],
