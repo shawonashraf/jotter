@@ -186,6 +186,19 @@ impl AppState {
     /// Decide whether opening `path` focuses an existing window, reuses the
     /// current pristine Untitled window, or creates a new document window.
     pub fn plan_open_target(&self, focused_label: &str, path: &Path) -> OpenTarget {
+        self.plan_open_target_in_current(focused_label, path, false)
+    }
+
+    /// Like [`Self::plan_open_target`], except when `prefer_current` is `true`
+    /// (e.g. clicking a file in the sidebar or Quick Open) the current window is
+    /// always reused in place (after the caller handles any unsaved-changes prompt)
+    /// instead of spawning a new window.
+    pub fn plan_open_target_in_current(
+        &self,
+        focused_label: &str,
+        path: &Path,
+        prefer_current: bool,
+    ) -> OpenTarget {
         let target_key = normalize_for_compare(path);
         let sessions = self
             .sessions
@@ -203,7 +216,7 @@ impl AppState {
         }
 
         if let Some(session) = sessions.get(focused_label)
-            && session.is_pristine_untitled()
+            && (prefer_current || session.is_pristine_untitled())
         {
             return OpenTarget::ReuseCurrent(focused_label.to_string());
         }

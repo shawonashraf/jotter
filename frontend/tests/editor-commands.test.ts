@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSourceEditor } from "../src/chrome/source";
 import { alertOf, QuoteView, setAlert } from "../src/editor/alert";
 import { commands, createTable, insertTable } from "../src/editor/commands";
+import { markdownInputRules } from "../src/editor/inputrules";
 import { nodeViews } from "../src/editor/nodeviews";
 import { readonlyPlugin, setReadonly } from "../src/editor/readonly";
 import { revealDecorations } from "../src/editor/reveal";
@@ -12,6 +13,7 @@ import { MARK_ORDER, schema } from "../src/editor/schema";
 import { addColumn, addRow, goToNextCell, tableAt, tableMarkdown, tablePlugin } from "../src/editor/table";
 import { tasksPlugin } from "../src/editor/tasks";
 import { createMemoryBackend } from "../src/ipc";
+import { DEFAULT_FLAVOR, setFlavor } from "../src/md";
 
 vi.mock("../src/cm", () => ({
   codemirror: vi.fn(async () => {
@@ -403,5 +405,36 @@ describe("schema and editor commands", () => {
     langInput.textContent = "python";
     langInput.dispatchEvent(new Event("input", { bubbles: true }));
     expect(view.state.doc.child(1).attrs.info).toBe("rust");
+  });
+
+  it("dynamically toggles inline math input rule for typing $x$", () => {
+    setFlavor({ ...DEFAULT_FLAVOR, inlineMath: false });
+    const mount = document.createElement("div");
+    document.body.append(mount);
+    const initialDoc = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, schema.text("$x")));
+    view = new EditorView(
+      { mount },
+      {
+        state: EditorState.create({
+          doc: initialDoc,
+          selection: TextSelection.create(initialDoc, 3),
+          plugins: [markdownInputRules()],
+        }),
+      },
+    );
+
+    const typeDollar = () =>
+      view!.someProp("handleTextInput", (f) => f(view!, 3, 3, "$", () => view!.state.tr)) ?? false;
+
+    // While inlineMath is disabled, typing closing `$` leaves `$x$` as plain text.
+    expect(typeDollar()).toBe(false);
+
+    // Enabling inlineMath at runtime activates the existing input rule immediately.
+    setFlavor({ inlineMath: true });
+    expect(typeDollar()).toBe(true);
+    const first = view.state.doc.firstChild!.firstChild!;
+    expect(first.type.name).toBe("math_inline");
+    expect(first.attrs.tex).toBe("x");
+    setFlavor({ ...DEFAULT_FLAVOR });
   });
 });

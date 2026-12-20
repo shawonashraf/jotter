@@ -54,9 +54,12 @@ test.describe("MathJax 4 LaTeX and diagram rendering", () => {
     const errors: string[] = [];
     await setupEditor(page, errors);
 
-    await page.evaluate(() => {
-      window.__jotter?.setFlavor?.({ inlineMath: true });
-    });
+    // Inline math renders by default when typed live (e.g. `$x$`).
+    await page.locator("#write").click();
+    await page.keyboard.type("Value $x$ here");
+    await expect(
+      page.locator("#write .md-inline-math .md-inline-math-container > mjx-container > svg"),
+    ).toHaveCount(1, { timeout: 15_000 });
 
     const markdown = [
       "# Math",

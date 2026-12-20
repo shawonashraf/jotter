@@ -80,6 +80,18 @@ export interface OpenOutcome {
   document: DocumentSnapshot | null;
 }
 
+export interface RenameOutcome {
+  oldPath: string;
+  newPath: string;
+  currentDocument: DocumentSnapshot | null;
+}
+
+export interface DeleteOutcome {
+  deletedPath: string;
+  resetCurrent: boolean;
+  currentDocument: DocumentSnapshot | null;
+}
+
 export interface SaveResponse {
   path: string;
   version: number;
@@ -177,11 +189,16 @@ export interface Backend {
   initialDocument(): Promise<OpenedDoc>;
   applyPatch(patch: Patch): Promise<PatchResponse>;
   replaceSource(source: string): Promise<RemotePatch>;
+  newDocument(): Promise<DocumentSnapshot>;
   openFileDialog(): Promise<OpenOutcome | null>;
-  openPath(path: string): Promise<OpenOutcome>;
+  openPath(path: string, inCurrentWindow?: boolean): Promise<OpenOutcome>;
   openFolderDialog(): Promise<FileTree | null>;
   listFiles(): Promise<FileTree | null>;
   recentFiles(): Promise<string[]>;
+  createFile(parentDir: string | null, name: string): Promise<string>;
+  createFolder(parentDir: string | null, name: string): Promise<string>;
+  renameEntry(path: string, newName: string): Promise<RenameOutcome>;
+  deleteEntry(path: string): Promise<DeleteOutcome>;
   saveDocument(): Promise<SaveResponse>;
   saveDocumentAs(path?: string | null): Promise<SaveResponse | null>;
   reloadDocument(): Promise<ReloadResponse>;
@@ -223,7 +240,7 @@ export const DEFAULT_SETTINGS: Settings = {
   allowRemote: true,
   allowYamlExportSettings: false,
   workspaceRoot: null,
-  flavor: { inlineMath: false, highlight: false, subscript: false, superscript: false },
+  flavor: { inlineMath: true, highlight: false, subscript: false, superscript: false },
   autoNumberMath: true,
   showStatusBar: true,
   themesDir: null,
@@ -385,11 +402,20 @@ export class MemoryBackend implements Backend {
     return { version: this.version, start: 0, delete: oldLen, insert: [] };
   }
 
+  async newDocument(): Promise<DocumentSnapshot> {
+    this.path = null;
+    this.source = "";
+    this.blocks = null;
+    this.version += 1;
+    this.saved = this.version;
+    return this.initialDocument();
+  }
+
   async openFileDialog(): Promise<OpenOutcome | null> {
     return null;
   }
 
-  async openPath(path: string): Promise<OpenOutcome> {
+  async openPath(path: string, _inCurrentWindow?: boolean): Promise<OpenOutcome> {
     this.path = path;
     const doc = await this.initialDocument();
     return { action: "loaded", label: doc.label, document: doc };
@@ -405,6 +431,97 @@ export class MemoryBackend implements Backend {
 
   async recentFiles(): Promise<string[]> {
     return [...this.recent];
+  }
+
+  async createFile(parentDir: string | null, name: string): Promise<string> {
+    const trimmed = name.trim();
+    const fileName = trimmed.includes(".") ? trimmed : `${trimmed}.md`;
+    const root = this.files?.root ?? "";
+    const base = parentDir || root;
+    const fullPath = base ? `${base.replace(/[\\/]+$/, "")}/${fileName}` : fileName;
+    if (this.files) {
+      const parentEntry = this.files.entries.find((e) => e.path === base);
+      const depth = base === this.files.root ? 0 : (parentEntry ? parentEntry.depth + 1 : 0);
+      const rel = fullPath.startsWith(`${this.files.root}/`)
+        ? fullPath.slice(this.files.root.length + 1)
+        : fileName;
+      this.files = {
+        ...this.files,
+        entries: [
+          ...this.files.entries,
+          { path: fullPath, relativePath: rel, name: fileName, isDir: false, depth },
+        ],
+      };
+    }
+    return fullPath;
+  }
+
+  async createFolder(parentDir: string | null, name: string): Promise<string> {
+    const dirName = name.trim();
+    const root = this.files?.root ?? "";
+    const base = parentDir || root;
+    const fullPath = base ? `${base.replace(/[\\/]+$/, "")}/${dirName}` : dirName;
+    if (this.files) {
+      const parentEntry = this.files.entries.find((e) => e.path === base);
+      const depth = base === this.files.root ? 0 : (parentEntry ? parentEntry.depth + 1 : 0);
+      const rel = fullPath.startsWith(`${this.files.root}/`)
+        ? fullPath.slice(this.files.root.length + 1)
+        : dirName;
+      this.files = {
+        ...this.files,
+        entries: [
+          ...this.files.entries,
+          { path: fullPath, relativePath: rel, name: dirName, isDir: true, depth },
+        ],
+      };
+    }
+    return fullPath;
+  }
+
+  async renameEntry(path: string, newName: string): Promise<RenameOutcome> {
+    const trimmed = newName.trim();
+    const idx = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+    const parent = idx >= 0 ? path.slice(0, idx) : "";
+    const nextPath = parent ? `${parent}/${trimmed}` : trimmed;
+    if (this.files) {
+      this.files = {
+        ...this.files,
+        entries: this.files.entries.map((e) => {
+          if (e.path === path) {
+            return { ...e, path: nextPath, name: trimmed };
+          }
+          if (e.path.startsWith(`${path}/`)) {
+            return { ...e, path: `${nextPath}${e.path.slice(path.length)}` };
+          }
+          return e;
+        }),
+      };
+    }
+    let currentDocument: DocumentSnapshot | null = null;
+    if (this.path === path) {
+      this.path = nextPath;
+      currentDocument = await this.initialDocument();
+    } else if (this.path?.startsWith(`${path}/`)) {
+      this.path = `${nextPath}${this.path.slice(path.length)}`;
+      currentDocument = await this.initialDocument();
+    }
+    return { oldPath: path, newPath: nextPath, currentDocument };
+  }
+
+  async deleteEntry(path: string): Promise<DeleteOutcome> {
+    if (this.files) {
+      this.files = {
+        ...this.files,
+        entries: this.files.entries.filter((e) => e.path !== path && !e.path.startsWith(`${path}/`)),
+      };
+    }
+    let resetCurrent = false;
+    let currentDocument: DocumentSnapshot | null = null;
+    if (this.path === path || this.path?.startsWith(`${path}/`)) {
+      resetCurrent = true;
+      currentDocument = await this.newDocument();
+    }
+    return { deletedPath: path, resetCurrent, currentDocument };
   }
 
   async saveDocument(): Promise<SaveResponse> {

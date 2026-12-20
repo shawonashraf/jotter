@@ -38,7 +38,10 @@ impl Default for Settings {
             allow_remote: true,
             allow_yaml_export_settings: false,
             workspace_root: None,
-            flavor: Flavor::default(),
+            flavor: Flavor {
+                inline_math: true,
+                ..Flavor::default()
+            },
             auto_number_math: true,
             show_status_bar: true,
             themes_dir: None,

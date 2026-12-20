@@ -1,2 +1,0 @@
-import{It as e,bn as t}from"./mermaid.core-DWhd4Dfy.js";var n=t((t,n)=>{let r;return n===`sandbox`&&(r=e(`#i`+t)),e(n===`sandbox`?r.nodes()[0].contentDocument.body:`body`).select(`[id="${t}"]`)},`getDiagramElement`);export{n as t};
-//# sourceMappingURL=chunk-XXDRQBXY-Td679LDJ.js.map

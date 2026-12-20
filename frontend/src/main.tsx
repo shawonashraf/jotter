@@ -43,7 +43,7 @@ import {
   type ViewTogglePayload,
   type WindowFlags,
 } from "./ipc";
-import { type Flavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
+import { type Flavor, getFlavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
 import { getMathOptions, setMathOptions } from "./math";
 
 function makePmSearchTarget(getEditor: () => EditorHandle | null): SearchTarget {
@@ -320,7 +320,14 @@ async function start() {
     source?.setReadOnly(flags.readOnly);
     if (flags.sourceMode !== prevSource && source) {
       const action = flags.sourceMode ? source.enter() : source.exit();
-      void action.then(() => search.retarget(), report);
+      void action.then(
+        () => search.retarget(),
+        (err) => {
+          report(err);
+          currentFlags = { ...currentFlags, sourceMode: prevSource };
+          setUi("sourceMode", prevSource);
+        },
+      );
     }
   };
 
@@ -357,7 +364,23 @@ async function start() {
   });
 
   backend.onSettingsChanged((next) => {
+    const prevFlavor = getFlavor();
+    const flavorChanged =
+      prevFlavor.inlineMath !== next.flavor.inlineMath ||
+      prevFlavor.highlight !== next.flavor.highlight ||
+      prevFlavor.subscript !== next.flavor.subscript ||
+      prevFlavor.superscript !== next.flavor.superscript;
     setFlavor(next.flavor);
+    if (flavorChanged && editor && !source?.active) {
+      const currentEditor = editor;
+      const flush = currentEditor.sync?.flush() ?? Promise.resolve();
+      void flush
+        .then(() => backend.initialDocument())
+        .then((snap) => {
+          currentEditor.loadDoc(snap.source, snap.version);
+          updateChromeFromEditor(currentEditor.view);
+        }, report);
+    }
     if (next.autoNumberMath !== getMathOptions().autoNumber) {
       setMathOptions({ autoNumber: next.autoNumberMath });
       refreshMathBlocks();
@@ -400,14 +423,21 @@ async function start() {
 
   backend.onDocumentOpened(applyOpenedDocument);
 
-  const save = async (saveAs: boolean) => {
-    if (source?.active) await source.flush();
-    else await editor?.sync?.flush();
-    const res =
-      saveAs || !ui.path ? await backend.saveDocumentAs() : await backend.saveDocument();
-    if (res) {
-      setUi({ path: res.path, dirty: false });
-    }
+  let saveInFlight: Promise<void> | null = null;
+  const save = (saveAs: boolean): Promise<void> => {
+    if (saveInFlight) return saveInFlight;
+    saveInFlight = (async () => {
+      if (source?.active) await source.flush();
+      else await editor?.sync?.flush();
+      const res =
+        saveAs || !ui.path ? await backend.saveDocumentAs() : await backend.saveDocument();
+      if (res) {
+        setUi({ path: res.path, dirty: false });
+      }
+    })().finally(() => {
+      saveInFlight = null;
+    });
+    return saveInFlight;
   };
 
   const closeHandlers = createCloseHandlers(
@@ -417,15 +447,20 @@ async function start() {
   );
   backend.onCloseRequested(() => closeHandlers.onCloseRequested());
 
+  const resetToNewDocument = async () => {
+    const flush = source?.active ? source.flush() : editor?.sync?.flush() ?? Promise.resolve();
+    await flush;
+    const nextDoc = await backend.newDocument();
+    applyOpenedDocument(nextDoc);
+  };
+
+  const triggerNewDocument = () => {
+    closeHandlers.requestNewDocument(resetToNewDocument);
+  };
+
   backend.onMenuEvent((event, payload) => {
     if (event === "menu:file:new") {
-      void backend
-        .replaceSource("")
-        .then((res) => {
-          editor?.loadDoc("", res.version);
-          if (source?.active) void source.reload().catch(report);
-          setUi({ path: null, dirty: false, docSeq: ui.docSeq + 1 });
-        }, report);
+      triggerNewDocument();
     } else if (event === "menu:file:open") {
       void backend
         .openFileDialog()
@@ -482,32 +517,68 @@ async function start() {
     }
   });
 
-  // Global keyboard shortcuts matching Typora 1 & `src/menu.rs` (works in browser and Tauri).
-  window.addEventListener("keydown", (e) => {
-    const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key === "/") {
-      e.preventDefault();
-      persistFlags({ sourceMode: !currentFlags.sourceMode });
-    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
-      e.preventDefault();
-      search.open(false);
-    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "h") {
-      e.preventDefault();
-      search.open(true);
-    } else if (mod && e.shiftKey && e.key.toLowerCase() === "l") {
-      e.preventDefault();
-      persistFlags({ sidebar: !ui.sidebar });
-    } else if (mod && !e.shiftKey && e.key.toLowerCase() === "p") {
-      e.preventDefault();
-      setUi("quickOpen", !ui.quickOpen);
-    } else if (e.key === "F8") {
-      e.preventDefault();
-      persistFlags({ focusMode: !currentFlags.focusMode });
-    } else if (e.key === "F9") {
-      e.preventDefault();
-      persistFlags({ typewriterMode: !currentFlags.typewriterMode });
-    }
-  });
+  const openInCurrentWindow = (path: string) => {
+    if (ui.path && path === ui.path) return;
+    closeHandlers.confirmIfDirty(async () => {
+      const flush = source?.active ? source.flush() : editor?.sync?.flush() ?? Promise.resolve();
+      await flush;
+      const outcome = await backend.openPath(path, true);
+      if (outcome?.action === "loaded" && outcome.document) {
+        applyOpenedDocument(outcome.document);
+      }
+    });
+  };
+
+  // Global keyboard shortcuts matching Typora 1 & `src/menu.rs` (works in browser and Tauri;
+  // capture phase ensures WebView2 / ProseMirror / CodeMirror cannot swallow Ctrl+S or Ctrl+N).
+  window.addEventListener(
+    "keydown",
+    (e) => {
+      const mod = e.ctrlKey || e.metaKey;
+      const key = e.key.toLowerCase();
+      if (mod && !e.shiftKey && key === "s") {
+        e.preventDefault();
+        void save(false).catch(report);
+      } else if (mod && e.shiftKey && key === "s") {
+        e.preventDefault();
+        void save(true).catch(report);
+      } else if (mod && !e.shiftKey && key === "n") {
+        e.preventDefault();
+        triggerNewDocument();
+      } else if (mod && !e.shiftKey && key === "o") {
+        e.preventDefault();
+        void backend
+          .openFileDialog()
+          .then((outcome) => {
+            if (outcome?.action === "loaded" && outcome.document) {
+              applyOpenedDocument(outcome.document);
+            }
+          }, report);
+      } else if (mod && e.key === "/") {
+        e.preventDefault();
+        persistFlags({ sourceMode: !currentFlags.sourceMode });
+      } else if (mod && !e.shiftKey && key === "f") {
+        e.preventDefault();
+        search.open(false);
+      } else if (mod && !e.shiftKey && key === "h") {
+        e.preventDefault();
+        search.open(true);
+      } else if (mod && e.shiftKey && key === "l") {
+        e.preventDefault();
+        persistFlags({ sidebar: !ui.sidebar });
+      } else if (mod && !e.shiftKey && key === "p") {
+        e.preventDefault();
+        setUi("quickOpen", !ui.quickOpen);
+      } else if (e.key === "F8") {
+        e.preventDefault();
+        persistFlags({ focusMode: !currentFlags.focusMode });
+      } else if (e.key === "F9") {
+        e.preventDefault();
+        persistFlags({ typewriterMode: !currentFlags.typewriterMode });
+      }
+    },
+    true,
+  );
 
   render(
     () => (
@@ -523,18 +594,9 @@ async function start() {
           );
           editor.view.focus();
         }}
-        onOpenFile={(path) => {
-          void backend
-            .openPath(path)
-            .then((outcome) => {
-              if (outcome?.action === "loaded" && outcome.document) {
-                applyOpenedDocument(outcome.document);
-              }
-            }, report);
-        }}
-        onOpenMatch={(path) => {
-          void backend.openPath(path).catch(report);
-        }}
+        onOpenFile={openInCurrentWindow}
+        onOpenMatch={(path) => openInCurrentWindow(path)}
+        onDocumentSync={(doc) => applyOpenedDocument(doc)}
         selectedText={() => {
           if (source?.active) return source.codeMirror?.getSelection() ?? "";
           if (!editor) return "";

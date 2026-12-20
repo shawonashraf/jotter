@@ -3,7 +3,10 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use jotter::app::open_startup_file;
-use jotter::commands::{app_info, apply_reload_to_session, resolve_export_theme};
+use jotter::commands::{
+    app_info, apply_reload_to_session, reset_session_to_new_document, resolve_export_theme,
+    sync_sessions_after_delete, sync_sessions_after_rename,
+};
 use jotter::menu::TOP_LEVEL_MENUS;
 use jotter::settings::{Appearance, Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
@@ -89,6 +92,52 @@ fn open_file_reuses_pristine_untitled_window_else_opens_new_window() {
     assert!(
         matches!(target_second, OpenTarget::NewWindow(ref label) if label.starts_with("doc-")),
         "expected NewWindow, got {target_second:?}"
+    );
+
+    // Sidebar / Quick Open (`prefer_current = true`) reuses a clean open window in place.
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::ReuseCurrent("main".to_string())
+    );
+
+    // Sidebar / Quick Open (`prefer_current = true`) reuses the current window in place
+    // even when dirty (the frontend prompts Save / Don't Save / Cancel before calling open_path).
+    {
+        let mut sessions = state.sessions.lock().unwrap();
+        let main = sessions.get_mut("main").unwrap();
+        main.document
+            .apply(&Patch {
+                base_version: 0,
+                start: 0,
+                delete: 1,
+                insert: vec!["# Dirty".to_string()],
+            })
+            .unwrap();
+        assert!(main.document.is_dirty());
+    }
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::ReuseCurrent("main".to_string())
+    );
+
+    // If file_b is already open in another window, `prefer_current = true` focuses that window.
+    {
+        let mut sessions = state.sessions.lock().unwrap();
+        sessions.insert(
+            "doc-2".to_string(),
+            WindowSession {
+                label: "doc-2".to_string(),
+                path: Some(file_b.clone()),
+                document: Document::from_utf8("# B\n"),
+                stamp: None,
+                workspace_root: None,
+                flags: WindowFlags::default(),
+            },
+        );
+    }
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::FocusExisting("doc-2".to_string())
     );
 }
 
@@ -372,4 +421,148 @@ fn theme_file_url_preserves_nested_subdirectories_with_verbatim_prefix() {
         url,
         format!("{}/sub/deep/custom%20theme.css", theme_protocol_origin())
     );
+}
+
+#[test]
+fn window_creating_tauri_commands_are_async_to_avoid_windows_webview2_deadlock() {
+    // On Windows WebView2, calling WebviewWindowBuilder::build() from a synchronous
+    // #[tauri::command] deadlocks the UI thread (new window appears and freezes).
+    let commands_rs =
+        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/commands.rs")).unwrap();
+    for cmd in [
+        "open_path",
+        "open_file_dialog",
+        "open_preferences",
+        "open_about",
+        "new_window",
+        "export_document",
+    ] {
+        let async_sig = format!("pub async fn {cmd}(");
+        assert!(
+            commands_rs.contains(&async_sig),
+            "expected `{async_sig}` in src/commands.rs so creating windows never deadlocks WebView2"
+        );
+    }
+}
+
+#[test]
+fn file_new_resets_current_window_in_place_without_opening_new_window() {
+    let menu_rs = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/menu.rs")).unwrap();
+    assert!(
+        menu_rs.contains("\"file_new\" => emit(app, &target, \"menu:file:new\", ())"),
+        "expected File > New to emit menu:file:new to the focused window instead of opening a new window"
+    );
+    assert!(
+        !menu_rs.contains("\"file_new\" | \"file_new_window\""),
+        "File > New must not share the File > New Window branch"
+    );
+
+    let temp = tempfile::tempdir().unwrap();
+    let workspace = temp.path().to_path_buf();
+    let file = workspace.join("note.md");
+    fs::write(&file, "# Old\n").unwrap();
+
+    let mut files = FileService::with_real_fs(vec![workspace.clone()], 10);
+    let loaded = files.read(&file).unwrap();
+    let flags = WindowFlags {
+        sidebar: true,
+        source_mode: false,
+        focus_mode: true,
+        typewriter_mode: false,
+        read_only: false,
+        show_status_bar: true,
+    };
+    let mut session = WindowSession {
+        label: "main".to_string(),
+        path: Some(loaded.path),
+        document: loaded.document,
+        stamp: Some(loaded.stamp),
+        workspace_root: Some(workspace.clone()),
+        flags,
+    };
+
+    reset_session_to_new_document(&mut session);
+    assert!(session.path.is_none());
+    assert!(session.stamp.is_none());
+    assert_eq!(session.document.as_str(), "");
+    assert!(!session.document.is_dirty());
+    assert_eq!(session.workspace_root.as_deref(), Some(workspace.as_path()));
+    assert_eq!(session.flags, flags);
+    assert_eq!(window_title(&session), "Untitled — Jotter");
+}
+
+#[test]
+fn rename_and_delete_sync_open_window_sessions() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().to_path_buf();
+    let folder = root.join("notes");
+    let renamed_folder = root.join("archive");
+    fs::create_dir_all(&folder).unwrap();
+    let file_a = folder.join("a.md");
+    let file_b = folder.join("b.md");
+    fs::write(&file_a, "# A\n").unwrap();
+    fs::write(&file_b, "# B\n").unwrap();
+
+    let mut sessions = std::collections::HashMap::new();
+    sessions.insert(
+        "main".to_string(),
+        WindowSession {
+            label: "main".to_string(),
+            path: Some(file_a.clone()),
+            document: Document::from_utf8("# A\n"),
+            stamp: None,
+            workspace_root: Some(root.clone()),
+            flags: WindowFlags::default(),
+        },
+    );
+    sessions.insert(
+        "doc-2".to_string(),
+        WindowSession {
+            label: "doc-2".to_string(),
+            path: Some(file_b.clone()),
+            document: Document::from_utf8("# B\n"),
+            stamp: None,
+            workspace_root: Some(root.clone()),
+            flags: WindowFlags::default(),
+        },
+    );
+
+    // Direct file rename updates only the matching session.
+    let file_a_renamed = folder.join("a-renamed.md");
+    let affected = sync_sessions_after_rename(&mut sessions, &file_a, &file_a_renamed);
+    assert_eq!(affected, vec!["main".to_string()]);
+    assert_eq!(
+        sessions.get("main").unwrap().path.as_deref(),
+        Some(file_a_renamed.as_path())
+    );
+    assert_eq!(
+        sessions.get("doc-2").unwrap().path.as_deref(),
+        Some(file_b.as_path())
+    );
+
+    // Folder rename updates all sessions pointing inside that folder.
+    let mut folder_affected = sync_sessions_after_rename(&mut sessions, &folder, &renamed_folder);
+    folder_affected.sort();
+    assert_eq!(
+        folder_affected,
+        vec!["doc-2".to_string(), "main".to_string()]
+    );
+    assert_eq!(
+        sessions.get("main").unwrap().path.as_deref(),
+        Some(renamed_folder.join("a-renamed.md").as_path())
+    );
+    assert_eq!(
+        sessions.get("doc-2").unwrap().path.as_deref(),
+        Some(renamed_folder.join("b.md").as_path())
+    );
+
+    // Deleting a folder resets the caller session to Untitled and detaches other sessions.
+    let (mut del_affected, reset_current) =
+        sync_sessions_after_delete(&mut sessions, &renamed_folder, "main");
+    del_affected.sort();
+    assert!(reset_current);
+    assert_eq!(del_affected, vec!["doc-2".to_string(), "main".to_string()]);
+    assert!(sessions.get("main").unwrap().path.is_none());
+    assert_eq!(sessions.get("main").unwrap().document.as_str(), "");
+    assert!(sessions.get("doc-2").unwrap().path.is_none());
 }

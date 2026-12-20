@@ -11,6 +11,7 @@ import type {
   AppInfo,
   Backend,
   BlockedResourceEntry,
+  DeleteOutcome,
   DocumentSnapshot,
   ExportFormat,
   ExportResponse,
@@ -22,6 +23,7 @@ import type {
   PatchResponse,
   ReloadResponse,
   RemotePatch,
+  RenameOutcome,
   RenderPayload,
   SaveResponse,
   Settings,
@@ -103,12 +105,16 @@ export class TauriBackend implements Backend {
     return invoke<RemotePatch>("replace_source", { source });
   }
 
+  newDocument(): Promise<DocumentSnapshot> {
+    return invoke<DocumentSnapshot>("new_document");
+  }
+
   openFileDialog(): Promise<OpenOutcome | null> {
     return invoke<OpenOutcome | null>("open_file_dialog");
   }
 
-  openPath(path: string): Promise<OpenOutcome> {
-    return invoke<OpenOutcome>("open_path", { path });
+  openPath(path: string, inCurrentWindow = false): Promise<OpenOutcome> {
+    return invoke<OpenOutcome>("open_path", { path, inCurrentWindow });
   }
 
   openFolderDialog(): Promise<FileTree | null> {
@@ -121,6 +127,22 @@ export class TauriBackend implements Backend {
 
   recentFiles(): Promise<string[]> {
     return invoke<string[]>("recent_files");
+  }
+
+  createFile(parentDir: string | null, name: string): Promise<string> {
+    return invoke<string>("create_file", { parentDir, name });
+  }
+
+  createFolder(parentDir: string | null, name: string): Promise<string> {
+    return invoke<string>("create_folder", { parentDir, name });
+  }
+
+  renameEntry(path: string, newName: string): Promise<RenameOutcome> {
+    return invoke<RenameOutcome>("rename_entry", { path, newName });
+  }
+
+  deleteEntry(path: string): Promise<DeleteOutcome> {
+    return invoke<DeleteOutcome>("delete_entry", { path });
   }
 
   saveDocument(): Promise<SaveResponse> {

@@ -78,6 +78,23 @@ function resolve(from: string, rel: string): string {
   return parts.join("/");
 }
 
+function loadScriptUrl(url: string, path: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = url;
+    script.async = false;
+    script.onload = () => {
+      script.remove();
+      resolve();
+    };
+    script.onerror = () => {
+      script.remove();
+      reject(new Error(`Failed to load CodeMirror script: ${path}`));
+    };
+    document.head.append(script);
+  });
+}
+
 function load(path: string): Promise<void> {
   let done = scripts.get(path);
   if (done) return done;
@@ -87,11 +104,13 @@ function load(path: string): Promise<void> {
     const src = await (await fetch(url)).text();
     const deps = src.match(/define\(\[([^\]]*)\]/)?.[1] ?? "";
     for (const dep of deps.matchAll(/"([^"]+)"/g)) await load(resolve(path, dep[1]));
-    const script = document.createElement("script");
-    script.text = `${src}\n//# sourceURL=${ROOT}${path}.js`;
-    document.head.append(script);
-    script.remove();
-  })();
+    // Load via same-origin external `<script src>` so Tauri WebView2 CSP
+    // (`script-src 'self' 'wasm-unsafe-eval'`) never blocks CodeMirror or its modes.
+    await loadScriptUrl(url, path);
+  })().catch((err) => {
+    scripts.delete(path);
+    throw err;
+  });
   scripts.set(path, done);
   return done;
 }

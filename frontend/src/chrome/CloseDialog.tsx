@@ -6,14 +6,18 @@ import { setUi, ui } from "./store";
 
 export interface CloseHandlers {
   onCloseRequested(): void;
+  confirmIfDirty(onProceed: () => Promise<void>): void;
+  requestNewDocument(onProceed: () => Promise<void>): void;
   handleSave(): Promise<void>;
   handleDiscard(): Promise<void>;
   handleCancel(): Promise<void>;
 }
 
 /**
- * Coordinates `close-requested` prompts with a re-entrancy guard so duplicate events
- * cannot stack dialogs and a failed or cancelled save never discards unsaved work.
+ * Coordinates `close-requested` and dirty in-window navigation (`File -> New`,
+ * opening another file from the sidebar) with a re-entrancy guard so duplicate
+ * events cannot stack dialogs and a failed or cancelled save never discards
+ * unsaved work.
  */
 export function createCloseHandlers(
   backend: Backend,
@@ -21,26 +25,47 @@ export function createCloseHandlers(
   isDirty: () => boolean,
 ): CloseHandlers {
   let promptOpen = false;
+  let pendingAction: (() => Promise<void>) | null = null;
 
   const finish = () => {
     setUi("closeDialog", false);
     promptOpen = false;
+    pendingAction = null;
+  };
+
+  const confirmIfDirty = (onProceed: () => Promise<void>) => {
+    if (!isDirty()) {
+      void onProceed().catch(report);
+      return;
+    }
+    if (promptOpen || ui.closeDialog) return;
+    pendingAction = onProceed;
+    promptOpen = true;
+    setUi("closeDialog", true);
   };
 
   return {
     onCloseRequested() {
       if (promptOpen || ui.closeDialog) return;
+      pendingAction = null;
       promptOpen = true;
       setUi("closeDialog", true);
     },
+    confirmIfDirty,
+    requestNewDocument: confirmIfDirty,
     async handleSave() {
+      const nextAction = pendingAction;
       try {
         try {
           await save();
         } catch (err) {
           report(err);
         }
-        if (!isDirty()) {
+        if (nextAction) {
+          if (!isDirty()) {
+            await nextAction();
+          }
+        } else if (!isDirty()) {
           await backend.confirmClose();
         } else {
           await backend.cancelClose();
@@ -50,15 +75,23 @@ export function createCloseHandlers(
       }
     },
     async handleDiscard() {
+      const nextAction = pendingAction;
       try {
-        await backend.confirmClose();
+        if (nextAction) {
+          await nextAction();
+        } else {
+          await backend.confirmClose();
+        }
       } finally {
         finish();
       }
     },
     async handleCancel() {
+      const nextAction = pendingAction;
       try {
-        await backend.cancelClose();
+        if (!nextAction) {
+          await backend.cancelClose();
+        }
       } finally {
         finish();
       }
