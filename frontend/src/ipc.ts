@@ -178,7 +178,7 @@ export interface Backend {
   applyPatch(patch: Patch): Promise<PatchResponse>;
   replaceSource(source: string): Promise<RemotePatch>;
   openFileDialog(): Promise<OpenOutcome | null>;
-  openPath(path: string): Promise<OpenOutcome>;
+  openPath(path: string, inCurrentWindow?: boolean): Promise<OpenOutcome>;
   openFolderDialog(): Promise<FileTree | null>;
   listFiles(): Promise<FileTree | null>;
   recentFiles(): Promise<string[]>;
@@ -389,7 +389,7 @@ export class MemoryBackend implements Backend {
     return null;
   }
 
-  async openPath(path: string): Promise<OpenOutcome> {
+  async openPath(path: string, _inCurrentWindow?: boolean): Promise<OpenOutcome> {
     this.path = path;
     const doc = await this.initialDocument();
     return { action: "loaded", label: doc.label, document: doc };

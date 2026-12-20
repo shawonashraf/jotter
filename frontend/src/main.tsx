@@ -524,8 +524,9 @@ async function start() {
           editor.view.focus();
         }}
         onOpenFile={(path) => {
-          void backend
-            .openPath(path)
+          const flush = source?.active ? source.flush() : editor?.sync?.flush() ?? Promise.resolve();
+          void flush
+            .then(() => backend.openPath(path, true))
             .then((outcome) => {
               if (outcome?.action === "loaded" && outcome.document) {
                 applyOpenedDocument(outcome.document);
@@ -533,7 +534,14 @@ async function start() {
             }, report);
         }}
         onOpenMatch={(path) => {
-          void backend.openPath(path).catch(report);
+          const flush = source?.active ? source.flush() : editor?.sync?.flush() ?? Promise.resolve();
+          void flush
+            .then(() => backend.openPath(path, true))
+            .then((outcome) => {
+              if (outcome?.action === "loaded" && outcome.document) {
+                applyOpenedDocument(outcome.document);
+              }
+            }, report);
         }}
         selectedText={() => {
           if (source?.active) return source.codeMirror?.getSelection() ?? "";

@@ -107,8 +107,8 @@ export class TauriBackend implements Backend {
     return invoke<OpenOutcome | null>("open_file_dialog");
   }
 
-  openPath(path: string): Promise<OpenOutcome> {
-    return invoke<OpenOutcome>("open_path", { path });
+  openPath(path: string, inCurrentWindow = false): Promise<OpenOutcome> {
+    return invoke<OpenOutcome>("open_path", { path, inCurrentWindow });
   }
 
   openFolderDialog(): Promise<FileTree | null> {

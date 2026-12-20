@@ -90,6 +90,53 @@ fn open_file_reuses_pristine_untitled_window_else_opens_new_window() {
         matches!(target_second, OpenTarget::NewWindow(ref label) if label.starts_with("doc-")),
         "expected NewWindow, got {target_second:?}"
     );
+
+    // Sidebar / Quick Open (`prefer_current = true`) reuses a clean open window in place.
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::ReuseCurrent("main".to_string())
+    );
+
+    // If the current window has unsaved edits, `prefer_current = true` still opens a new window
+    // rather than discarding dirty changes.
+    {
+        let mut sessions = state.sessions.lock().unwrap();
+        let main = sessions.get_mut("main").unwrap();
+        main.document
+            .apply(&Patch {
+                base_version: 0,
+                start: 0,
+                delete: 1,
+                insert: vec!["# Dirty".to_string()],
+            })
+            .unwrap();
+        assert!(main.document.is_dirty());
+    }
+    let target_dirty_sidebar = state.plan_open_target_in_current("main", &file_b, true);
+    assert!(
+        matches!(target_dirty_sidebar, OpenTarget::NewWindow(ref label) if label.starts_with("doc-")),
+        "expected NewWindow when current window is dirty, got {target_dirty_sidebar:?}"
+    );
+
+    // If file_b is already open in another window, `prefer_current = true` focuses that window.
+    {
+        let mut sessions = state.sessions.lock().unwrap();
+        sessions.insert(
+            "doc-2".to_string(),
+            WindowSession {
+                label: "doc-2".to_string(),
+                path: Some(file_b.clone()),
+                document: Document::from_utf8("# B\n"),
+                stamp: None,
+                workspace_root: None,
+                flags: WindowFlags::default(),
+            },
+        );
+    }
+    assert_eq!(
+        state.plan_open_target_in_current("main", &file_b, true),
+        OpenTarget::FocusExisting("doc-2".to_string())
+    );
 }
 
 #[test]

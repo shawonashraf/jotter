@@ -157,6 +157,7 @@ pub(crate) fn open_path_for_window(
     current_label: &str,
     raw_path: &Path,
     approve_parent: bool,
+    prefer_current: bool,
 ) -> Result<OpenOutcome, String> {
     let path = absolute_path(raw_path)?;
     if approve_parent {
@@ -166,7 +167,7 @@ pub(crate) fn open_path_for_window(
         .validate_path(&path)
         .map_err(|error| error.to_string())?;
 
-    let target = state.plan_open_target(current_label, &path);
+    let target = state.plan_open_target_in_current(current_label, &path, prefer_current);
     match target {
         OpenTarget::FocusExisting(existing_label) => {
             if let Some(window) = app.get_webview_window(&existing_label) {
@@ -344,7 +345,7 @@ pub async fn open_file_dialog(
             return Ok(None);
         };
         let state = app.state::<AppState>();
-        open_path_for_window(&app, state.inner(), &current_label, &path, true).map(Some)
+        open_path_for_window(&app, state.inner(), &current_label, &path, true, false).map(Some)
     })
     .await
     .map_err(|error| format!("open_file_dialog task failed: {error}"))?
@@ -355,11 +356,20 @@ pub async fn open_path(
     app: AppHandle,
     window: WebviewWindow,
     path: String,
+    in_current_window: Option<bool>,
 ) -> Result<OpenOutcome, String> {
     let current_label = window.label().to_string();
+    let prefer_current = in_current_window.unwrap_or(false);
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
-        open_path_for_window(&app, state.inner(), &current_label, Path::new(&path), false)
+        open_path_for_window(
+            &app,
+            state.inner(),
+            &current_label,
+            Path::new(&path),
+            false,
+            prefer_current,
+        )
     })
     .await
     .map_err(|error| format!("open_path task failed: {error}"))?

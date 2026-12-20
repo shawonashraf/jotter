@@ -867,7 +867,7 @@ fn open_recent_index(app: &AppHandle, index: usize) {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<AppState>();
         if let Ok(outcome) =
-            commands::open_path_for_window(&app, state.inner(), &target, &path, true)
+            commands::open_path_for_window(&app, state.inner(), &target, &path, true, false)
             && outcome.action == "loaded"
             && let Some(document) = outcome.document
         {
