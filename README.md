@@ -66,7 +66,3 @@ cargo +stable clippy --workspace --all-targets
 # Playwright end-to-end tests
 pnpm --dir frontend test:e2e
 ```
-
-## License
-
-Apache-2.0. See [LICENSE](LICENSE), [NOTICE](NOTICE), and [DEPENDENCIES.md](DEPENDENCIES.md).
