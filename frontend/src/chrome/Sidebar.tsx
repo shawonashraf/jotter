@@ -114,26 +114,22 @@ export function Sidebar(props: SidebarProps) {
         </div>
 
         <div id="file-library" class="sidebar-content-content">
-          <div id="file-library-search">
-            <input
-              id="file-library-search-input"
-              type="search"
-              placeholder="Search files..."
-              spellcheck={false}
-              value={filterText()}
-              onInput={(e) => setFilterText(e.currentTarget.value)}
-            />
-          </div>
+          <Show when={tree()}>
+            <div id="file-library-search">
+              <input
+                id="file-library-search-input"
+                type="search"
+                placeholder="Search files..."
+                spellcheck={false}
+                value={filterText()}
+                onInput={(e) => setFilterText(e.currentTarget.value)}
+              />
+            </div>
+          </Show>
           <div id="file-library-tree" class="no-selection" data-after-content="No Folder is Opened." tabindex="0">
             <Show
               when={tree()}
-              fallback={
-                <div class="file-library-empty">
-                  <button type="button" class="btn btn-default" id="sidebar-open-folder-btn" onClick={() => void openFolder()}>
-                    Open Folder…
-                  </button>
-                </div>
-              }
+              fallback={<div class="file-library-empty">No Folder is Opened.</div>}
             >
               {(current) => (
                 <>

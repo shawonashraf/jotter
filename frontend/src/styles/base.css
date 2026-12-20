@@ -87,7 +87,7 @@ content {
   left: 0;
   overflow-x: hidden;
   overflow-y: auto;
-  background: inherit;
+  background: transparent;
   scroll-padding-top: 30px;
   transition: left 0.2s ease;
 }
@@ -121,7 +121,7 @@ body:not(.ty-show-status-bar) content {
   flex-direction: column;
   position: absolute;
   top: 0;
-  bottom: var(--footer-height);
+  bottom: 0;
   left: calc(-1 * var(--sidebar-width));
   width: var(--sidebar-width);
   margin: 0;
@@ -129,13 +129,9 @@ body:not(.ty-show-status-bar) content {
   font-size: 13px;
   text-align: left;
   background-color: var(--side-bar-bg-color);
-  border-right: var(--window-border);
-  z-index: 2;
+  border-right: 1px solid rgba(128, 128, 128, 0.14);
+  z-index: 4;
   transition: left 0.2s ease;
-}
-
-body:not(.ty-show-status-bar) #typora-sidebar {
-  bottom: 0;
 }
 
 .pin-outline #typora-sidebar {
@@ -143,20 +139,21 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 }
 
 .pin-outline content,
-.pin-outline #md-searchpanel {
+.pin-outline #md-searchpanel,
+.pin-outline footer.ty-footer {
   left: var(--sidebar-width);
 }
 
 /* Side-by-side Files | Outline tabs with active bottom indicator */
 .info-panel-tab-wrapper {
   flex: 0 0 auto;
-  border-bottom: var(--window-border);
 }
 
 .info-panel-tab {
   display: flex;
   width: 100%;
-  height: 36px;
+  height: 44px;
+  font-size: 13.5px;
 }
 
 .sidebar-tab {
@@ -169,6 +166,7 @@ body:not(.ty-show-status-bar) #typora-sidebar {
   cursor: pointer;
   opacity: 0.65;
   user-select: none;
+  transition: opacity 0.15s ease;
 }
 
 .sidebar-tab:hover {
@@ -182,15 +180,16 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 
 .info-panel-tab-border {
   position: absolute;
-  left: 16px;
-  right: 16px;
-  bottom: 0;
-  height: 2px;
+  left: 28px;
+  right: 28px;
+  bottom: 4px;
+  height: 3px;
+  border-radius: 1px;
   background: transparent;
 }
 
 .sidebar-tab.active .info-panel-tab-border {
-  background: var(--active-file-border-color, var(--primary-color));
+  background: currentColor;
 }
 
 .sidebar-content {
@@ -203,6 +202,7 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 
 .sidebar-content-content {
   min-width: 100%;
+  min-height: 100%;
 }
 
 #file-library,
@@ -211,7 +211,8 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 }
 
 .active-tab-files #file-library {
-  display: block;
+  display: flex;
+  flex-direction: column;
 }
 
 .outline-content {
@@ -262,7 +263,7 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 #file-library-search-input {
   width: 100%;
   border: 0;
-  border-bottom: 1px solid var(--panel-border-color, #ccc);
+  border-bottom: 1px solid rgba(128, 128, 128, 0.28);
   padding: 4px 2px;
   background: transparent;
   color: inherit;
@@ -274,12 +275,21 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 }
 
 #file-library-tree {
+  flex: 1 1 auto;
   padding: 4px 0 24px;
+  display: flex;
+  flex-direction: column;
 }
 
 .file-library-empty {
+  flex: 1 1 auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   padding: 16px 12px;
   text-align: center;
+  opacity: 0.75;
+  user-select: none;
 }
 
 .file-tree-node .file-node-content {
@@ -310,18 +320,28 @@ body:not(.ty-show-status-bar) #typora-sidebar {
 
 .sidebar-footer {
   flex: 0 0 auto;
-  height: 30px;
-  border-top: var(--window-border);
+  height: var(--footer-height);
+  border-top: 1px solid rgba(128, 128, 128, 0.16);
   display: flex;
   align-items: center;
+  justify-content: center;
   padding: 0 10px;
-  font-size: 12px;
-  color: var(--control-text-color);
+  font-size: 12.5px;
+  color: inherit;
+  opacity: 0.85;
   cursor: pointer;
+  user-select: none;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
+}
+
+.sidebar-footer:hover {
+  opacity: 1;
+  background: var(--item-hover-bg-color);
 }
 
 .sidebar-footer-main-item {
   width: 100%;
+  text-align: center;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -337,13 +357,14 @@ footer.ty-footer {
   height: var(--footer-height);
   display: flex;
   align-items: center;
-  padding: 0 8px;
+  gap: 4px;
+  padding: 0 10px;
   font-size: 0.78rem;
   color: var(--control-text-color);
   background: var(--bg-color);
-  border-top: var(--window-border);
   user-select: none;
   z-index: 3;
+  transition: left 0.2s ease;
 }
 
 footer.ty-footer .footer-btn {

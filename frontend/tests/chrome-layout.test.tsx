@@ -62,6 +62,9 @@ describe("Typora 1 single-pane chrome", () => {
     const outlineTab = sidebar!.querySelector("#sidepanel-segmented-input-outline");
     expect(filesTab?.textContent?.trim()).toBe("Files");
     expect(outlineTab?.textContent?.trim()).toBe("Outline");
+    expect(sidebar!.querySelector("#file-library-search")).toBeNull();
+    expect(sidebar!.querySelector(".file-library-empty")?.textContent?.trim()).toBe("No Folder is Opened.");
+    expect(sidebar!.querySelector("#sidebar-footer-main-item-label")?.textContent?.trim()).toBe("Open Folder...");
 
     const content = document.querySelector("content");
     expect(content).not.toBeNull();
