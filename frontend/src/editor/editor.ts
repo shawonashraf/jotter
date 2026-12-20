@@ -21,6 +21,7 @@ import { htmlPlugins } from "./html";
 import { markdownInputRules } from "./inputrules";
 import { baseKeys, typoraKeymap } from "./keymap";
 import { type LinkOptions, linksPlugin } from "./links";
+import { mathPlugin } from "./mathblock";
 import { hiddenSourceKeys } from "./navigation";
 import { nodeViews, tocPlugin, type ViewContext } from "./nodeviews";
 import { readonlyPlugin, setReadonly } from "./readonly";
@@ -102,6 +103,7 @@ export function createEditor(mount: HTMLElement, opts: EditorOpts): EditorHandle
       focusPlugin,
       tocPlugin,
       highlightPlugin,
+      mathPlugin,
       ...htmlPlugins,
       searchPlugin,
       tablePlugin,

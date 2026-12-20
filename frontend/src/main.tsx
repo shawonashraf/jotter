@@ -18,7 +18,11 @@ import { createSourceEditor, type SourceHandle } from "./chrome/source";
 import { countDoc, countText, outlineOf, setUi, ui } from "./chrome/store";
 import { applyManifest } from "./chrome/theme";
 import { insertTable } from "./editor/commands";
+import { createDiagramPanel, refreshDiagrams } from "./editor/diagramview";
 import { createEditor, type EditorHandle } from "./editor/editor";
+import { MathBlockView, refreshMathBlocks } from "./editor/mathblock";
+import { InlineMathView } from "./editor/mathinline";
+import { registerNodeViewHooks } from "./editor/nodeviews";
 import { schema } from "./editor/schema";
 import {
   replaceAll as pmReplaceAll,
@@ -35,7 +39,8 @@ import {
   type ViewTogglePayload,
   type WindowFlags,
 } from "./ipc";
-import { initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
+import { type Flavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
+import { setMathOptions } from "./math";
 
 function activeHeadingIndex(view: EditorView): number {
   const head = view.state.selection.head;
@@ -231,6 +236,13 @@ async function start() {
   const [docSnapshot, settings] = await Promise.all([backend.initialDocument(), backend.getSettings()]);
 
   setFlavor(docSnapshot.flavor);
+  setMathOptions({ autoNumber: settings.autoNumberMath });
+  registerNodeViewHooks({
+    math_inline: (node, view, getPos) => new InlineMathView(node, view, getPos),
+    math_block: (node, view, getPos, decorations) =>
+      new MathBlockView(node, view, getPos, decorations),
+    diagram: createDiagramPanel,
+  });
   let currentFlags: WindowFlags = { ...docSnapshot.flags };
 
   const initialParsed = parseMarkdown(docSnapshot.source);
@@ -295,11 +307,16 @@ async function start() {
   setUi("theme", appliedTheme || activeThemeName(settings));
 
   backend.onThemeChanged((manifest) => {
-    void applyManifest(manifest).then((id) => setUi("theme", id), report);
+    void applyManifest(manifest).then((id) => {
+      setUi("theme", id);
+      refreshDiagrams();
+    }, report);
   });
 
   backend.onSettingsChanged((next) => {
     setFlavor(next.flavor);
+    setMathOptions({ autoNumber: next.autoNumberMath });
+    refreshMathBlocks();
     setUi("showStatusBar", next.showStatusBar && currentFlags.showStatusBar);
   });
 
@@ -319,7 +336,10 @@ async function start() {
     });
     if (editor) updateChromeFromEditor(editor.view);
     applyFlagsToUiAndEditor(nextDoc.flags);
-    void applyManifest(nextDoc.theme).then((id) => setUi("theme", id), report);
+    void applyManifest(nextDoc.theme).then((id) => {
+      setUi("theme", id);
+      refreshDiagrams();
+    }, report);
   });
 
   const save = async (saveAs: boolean) => {
@@ -519,6 +539,7 @@ async function start() {
       },
       getMarkdown: () => (editor ? serializeDoc(editor.view.state.doc.toJSON() as PMNodeJson) : ""),
       setReadOnly: (on: boolean) => persistFlags({ readOnly: on }),
+      setFlavor: (f: Partial<Flavor>) => setFlavor(f),
       execCommand: (id: string) => editor?.execCommand(id) ?? false,
       getSelection: () => {
         if (!editor) return { from: 0, to: 0, head: 0, text: "" };
