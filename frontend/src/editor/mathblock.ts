@@ -20,7 +20,7 @@ import {
   type NodeView,
   type ViewMutationRecord,
 } from "prosemirror-view";
-import { renderTex } from "../math";
+import { effectiveAutoNumber, renderTex } from "../math";
 
 const EDITING = "md-rawblock-on-edit";
 
@@ -44,6 +44,27 @@ const ICON_OK =
   '<svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m2.5 8.5 3.5 3.5 7.5-8"/></svg>';
 
 const views = new Set<MathBlockView>();
+const pendingViews = new Map<Element, MathBlockView>();
+const observers = new Map<Element | null, IntersectionObserver>();
+const FRAME_BUDGET_MS = 12;
+
+function getObserver(dom: Element): IntersectionObserver | null {
+  if (typeof IntersectionObserver === "undefined") return null;
+  const root = dom.closest("content");
+  let obs = observers.get(root);
+  if (!obs || !(obs instanceof IntersectionObserver)) {
+    obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) pendingViews.get(entry.target)?.reveal();
+        }
+      },
+      { root, rootMargin: "800px 0px" },
+    );
+    observers.set(root, obs);
+  }
+  return obs;
+}
 
 function isEditing(decorations: readonly Decoration[]): boolean {
   return decorations.some((d) => Boolean(d.spec.mathEditing));
@@ -55,10 +76,14 @@ export class MathBlockView implements NodeView {
   private container: HTMLElement;
   private preview: HTMLElement;
   private editing = false;
+  private near = false;
+  private observer: IntersectionObserver | null = null;
   /** Rendered `mjx-container`, moved between the collapsed display and edit preview. */
   private formula: HTMLElement | null = null;
   /** Cache key of `formula`: starting equation number + TeX source. */
   private shown = "";
+  /** Cached next equation number returned for `shown` so unchanged blocks skip `renderTex`. */
+  private nextNumber: number | null = null;
 
   constructor(
     public node: PMNode,
@@ -109,11 +134,48 @@ export class MathBlockView implements NodeView {
     this.dom.append(tooltip, this.container, panel);
     this.showSource();
     views.add(this);
-    renderer.schedule(0);
+
+    if (this.editing || typeof IntersectionObserver === "undefined") {
+      this.near = true;
+      renderer.schedule(0);
+    } else {
+      pendingViews.set(this.dom, this);
+      const attach = () => {
+        if (!views.has(this) || this.near) return;
+        this.observer = getObserver(this.dom);
+        if (this.observer) this.observer.observe(this.dom);
+        else this.reveal();
+      };
+      if (this.dom.isConnected) attach();
+      else if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(attach);
+      else queueMicrotask(attach);
+    }
   }
 
   get tex(): string {
     return this.node.textContent;
+  }
+
+  get isNear(): boolean {
+    return this.near || this.editing;
+  }
+
+  reveal(): void {
+    if (this.near) return;
+    this.near = true;
+    this.unobserve();
+    renderer.schedule(0);
+  }
+
+  invalidate(): void {
+    this.shown = "";
+    this.nextNumber = null;
+  }
+
+  private unobserve(): void {
+    pendingViews.delete(this.dom);
+    this.observer?.unobserve(this.dom);
+    this.observer = null;
   }
 
   /** Dimmed TeX source shown briefly before MathJax completes its first render. */
@@ -128,16 +190,28 @@ export class MathBlockView implements NodeView {
     );
   }
 
+  /** Return cached next equation number if this exact `(start, tex)` is already rendered. */
+  cachedNext(start: number): number | null {
+    const key = `${effectiveAutoNumber() ? start : "d"}\0${this.tex}`;
+    return key === this.shown ? this.nextNumber : null;
+  }
+
   /** Render this block with display equations numbered starting at `start`. */
   async render(start: number): Promise<number> {
     const tex = this.tex;
-    const key = `${start}\0${tex}`;
+    const key = `${effectiveAutoNumber() ? start : "d"}\0${tex}`;
+    if (key === this.shown && this.nextNumber !== null) {
+      return this.nextNumber;
+    }
     const out = await renderTex(tex, true, start);
     if (key !== this.shown && tex === this.tex) {
       this.shown = key;
+      this.nextNumber = out.next;
       this.formula = out.node.cloneNode(true) as HTMLElement;
       this.container.classList.remove("math-jax-preprocess");
       (this.editing ? this.preview : this.container).replaceChildren(this.formula);
+    } else if (tex === this.tex) {
+      this.nextNumber = out.next;
     }
     return out.next;
   }
@@ -145,6 +219,9 @@ export class MathBlockView implements NodeView {
   private setEditing(editing: boolean): void {
     if (editing === this.editing) return;
     this.editing = editing;
+    if (editing && !this.near) {
+      this.reveal();
+    }
     if (this.formula) {
       (editing ? this.preview : this.container).replaceChildren(this.formula);
     }
@@ -171,7 +248,10 @@ export class MathBlockView implements NodeView {
     this.node = node;
     this.setEditing(isEditing(decorations));
     if (!this.formula) this.showSource();
-    if (changed) renderer.schedule(100);
+    if (changed) {
+      this.nextNumber = null;
+      if (this.isNear) renderer.schedule(100);
+    }
     return true;
   }
 
@@ -184,11 +264,19 @@ export class MathBlockView implements NodeView {
   }
 
   destroy(): void {
+    this.unobserve();
     views.delete(this);
   }
 }
 
-/** Renders all mounted math blocks in document order for continuous numbering. */
+/**
+ * Renders visible/near-viewport display math blocks in document order, yielding
+ * between blocks to stay responsive on documents with many equations.
+ *
+ * When auto-numbering is enabled, blocks *below* the last visible block are
+ * deferred because equation numbers flow strictly top-to-bottom. When disabled,
+ * only intersecting blocks render at all.
+ */
 class MathBlockRenderer {
   private timer: ReturnType<typeof setTimeout> | null = null;
   private running = false;
@@ -219,9 +307,36 @@ class MathBlockRenderer {
         .map((v) => ({ v, pos: v.getPos() }))
         .filter((entry): entry is { v: MathBlockView; pos: number } => entry.pos !== undefined)
         .sort((a, b) => a.pos - b.pos);
+
+      const numbered = effectiveAutoNumber();
+      let toRender: MathBlockView[];
+      if (numbered) {
+        let lastNear = -1;
+        for (let i = ordered.length - 1; i >= 0; i--) {
+          if (ordered[i].v.isNear) {
+            lastNear = i;
+            break;
+          }
+        }
+        toRender = lastNear >= 0 ? ordered.slice(0, lastNear + 1).map((e) => e.v) : [];
+      } else {
+        toRender = ordered.filter((e) => e.v.isNear).map((e) => e.v);
+      }
+
       let start = 1;
-      for (const { v } of ordered) {
+      let sliceStart = typeof performance !== "undefined" ? performance.now() : 0;
+      for (const v of toRender) {
         if (!views.has(v)) continue;
+        const cached = v.cachedNext(start);
+        if (cached !== null) {
+          start = cached;
+          continue;
+        }
+        if (typeof performance !== "undefined" && performance.now() - sliceStart >= FRAME_BUDGET_MS) {
+          await new Promise<void>((resolve) => setTimeout(resolve, 0));
+          sliceStart = performance.now();
+          if (!views.has(v)) continue;
+        }
         try {
           start = await v.render(start);
         } catch (err) {
@@ -247,8 +362,14 @@ export function mathBlocksIdle(): Promise<void> {
   return renderer.idle();
 }
 
-/** Re-render all mounted display math blocks (e.g. after a setting change). */
+/** Immediately mark all mounted display math blocks as near and queue rendering. */
+export function revealAllMathBlocks(): void {
+  for (const v of views) v.reveal();
+}
+
+/** Re-render all visible display math blocks (e.g. after a setting change). */
 export function refreshMathBlocks(): void {
+  for (const v of views) v.invalidate();
   renderer.schedule(0);
 }
 

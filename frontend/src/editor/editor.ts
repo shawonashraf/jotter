@@ -8,7 +8,7 @@ import { dropCursor } from "prosemirror-dropcursor";
 import { gapCursor } from "prosemirror-gapcursor";
 import { history } from "prosemirror-history";
 import { Node as PMNode } from "prosemirror-model";
-import { EditorState, type Plugin } from "prosemirror-state";
+import { EditorState, type Plugin, type Transaction } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
 import type { Backend, RemotePatch } from "../ipc";
 import { parseMarkdown } from "../md";
@@ -41,7 +41,7 @@ export interface EditorOpts extends ViewContext, ClipboardOptions, LinkOptions {
   focusMode?: boolean;
   typewriterMode?: boolean;
   readOnly?: boolean;
-  onChange?: (view: EditorView) => void;
+  onChange?: (view: EditorView, tr: Transaction) => void;
   onDirtyChange?: (dirty: boolean) => void;
   onModeChange?: (mode: "wysiwyg" | "source") => Promise<void>;
 }
@@ -126,7 +126,7 @@ export function createEditor(mount: HTMLElement, opts: EditorOpts): EditorHandle
       dispatchTransaction(tr) {
         view.updateState(view.state.apply(tr));
         if (tr.docChanged || tr.selectionSet) {
-          opts.onChange?.(view);
+          opts.onChange?.(view, tr);
           if (typewriterMode) {
             requestAnimationFrame(() => {
               if (!view.isDestroyed && typewriterMode) centerActiveBlock(view);

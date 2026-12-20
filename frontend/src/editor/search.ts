@@ -20,10 +20,45 @@ interface SearchState {
   pattern: RegExp | null;
   hits: Hit[];
   current: number;
+  decos: DecorationSet;
 }
 
 const key = new PluginKey<SearchState>("jotter-search");
 const ATOM = "\uFFFC";
+
+function hitDecoration(hit: Hit, active: boolean): Decoration {
+  return Decoration.inline(hit.from, hit.to, {
+    class: active ? "md-search-hit md-search-select" : "md-search-hit",
+  });
+}
+
+function buildSearchDecos(doc: PMNode, hits: Hit[], current: number): DecorationSet {
+  if (!hits.length) return DecorationSet.empty;
+  return DecorationSet.create(
+    doc,
+    hits.map((h, i) => hitDecoration(h, i === current)),
+  );
+}
+
+function stepSearchDecos(
+  doc: PMNode,
+  decos: DecorationSet,
+  hits: Hit[],
+  prevCurrent: number,
+  nextCurrent: number,
+): DecorationSet {
+  if (prevCurrent === nextCurrent) return decos;
+  let next = decos;
+  const swap = (idx: number, active: boolean) => {
+    const hit = hits[idx];
+    if (!hit) return;
+    const stale = next.find(hit.from, hit.to).filter((d) => d.from === hit.from && d.to === hit.to);
+    next = next.remove(stale).add(doc, [hitDecoration(hit, active)]);
+  };
+  swap(prevCurrent, false);
+  swap(nextCurrent, true);
+  return next;
+}
 
 export function findHits(doc: PMNode, pattern: RegExp): Hit[] {
   const hits: Hit[] = [];
@@ -60,34 +95,29 @@ type Meta = { pattern: RegExp | null; from: number } | { current: number };
 export const searchPlugin = new Plugin<SearchState>({
   key,
   state: {
-    init: () => ({ pattern: null, hits: [], current: -1 }),
+    init: () => ({ pattern: null, hits: [], current: -1, decos: DecorationSet.empty }),
     apply(tr, value): SearchState {
       const meta = tr.getMeta(key) as Meta | undefined;
       if (meta && "pattern" in meta) {
-        if (!meta.pattern) return { pattern: null, hits: [], current: -1 };
+        if (!meta.pattern) return { pattern: null, hits: [], current: -1, decos: DecorationSet.empty };
         const hits = findHits(tr.doc, meta.pattern);
-        return { pattern: meta.pattern, hits, current: hitFrom(hits, meta.from) };
+        const current = hitFrom(hits, meta.from);
+        return { pattern: meta.pattern, hits, current, decos: buildSearchDecos(tr.doc, hits, current) };
       }
-      if (meta && "current" in meta) return { ...value, current: meta.current };
+      if (meta && "current" in meta) {
+        if (meta.current === value.current) return value;
+        const decos = stepSearchDecos(tr.doc, value.decos, value.hits, value.current, meta.current);
+        return { ...value, current: meta.current, decos };
+      }
       if (!tr.docChanged || !value.pattern) return value;
       const hits = findHits(tr.doc, value.pattern);
       const at = value.current >= 0 && value.hits[value.current] ? tr.mapping.map(value.hits[value.current].from) : 0;
-      return { ...value, hits, current: hitFrom(hits, at) };
+      const current = hitFrom(hits, at);
+      return { ...value, hits, current, decos: buildSearchDecos(tr.doc, hits, current) };
     },
   },
   props: {
-    decorations(state) {
-      const s = key.getState(state);
-      if (!s?.hits.length) return DecorationSet.empty;
-      return DecorationSet.create(
-        state.doc,
-        s.hits.map((h, i) =>
-          Decoration.inline(h.from, h.to, {
-            class: i === s.current ? "md-search-hit md-search-select" : "md-search-hit",
-          }),
-        ),
-      );
-    },
+    decorations: (state) => key.getState(state)?.decos ?? DecorationSet.empty,
   },
 });
 

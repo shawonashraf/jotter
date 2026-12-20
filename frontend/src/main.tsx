@@ -16,7 +16,7 @@ import { App } from "./chrome/App";
 import { createCloseHandlers } from "./chrome/CloseDialog";
 import { Search, type SearchStatus, type SearchTarget } from "./chrome/search";
 import { createSourceEditor, type SourceHandle } from "./chrome/source";
-import { countDoc, countText, outlineOf, setUi, ui } from "./chrome/store";
+import { activeHeadingIndex, countDoc, countText, outlineEqual, outlineOf, setUi, ui } from "./chrome/store";
 import { applyManifest } from "./chrome/theme";
 import { insertTable } from "./editor/commands";
 import { createDiagramPanel, refreshDiagrams } from "./editor/diagramview";
@@ -45,19 +45,6 @@ import {
 } from "./ipc";
 import { type Flavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
 import { getMathOptions, setMathOptions } from "./math";
-
-function activeHeadingIndex(view: EditorView): number {
-  const head = view.state.selection.head;
-  let idx = -1;
-  let seen = 0;
-  view.state.doc.forEach((node, pos) => {
-    if (node.type.name === "heading") {
-      if (pos <= head) idx = seen;
-      seen += 1;
-    }
-  });
-  return idx;
-}
 
 function makePmSearchTarget(getEditor: () => EditorHandle | null): SearchTarget {
   const empty: SearchStatus = { count: 0, current: -1 };
@@ -259,14 +246,62 @@ async function start() {
   let editor: EditorHandle | null = null;
   let source: SourceHandle | null = null;
 
+  let chromeTimer: ReturnType<typeof setTimeout> | null = null;
+  let lastSelectionEmpty = true;
+
   const updateChromeFromEditor = (view: EditorView) => {
-    const { from, to, empty } = view.state.selection;
+    if (chromeTimer) {
+      clearTimeout(chromeTimer);
+      chromeTimer = null;
+    }
+    const { from, to, empty, head } = view.state.selection;
+    lastSelectionEmpty = empty;
     const selection = empty ? "" : view.state.doc.textBetween(from, to, " ");
-    setUi({
-      outline: outlineOf(view.state.doc),
-      activeHeading: activeHeadingIndex(view),
-      counts: countDoc(view.state.doc, selection),
-    });
+    const nextOutline = outlineOf(view.state.doc);
+    const nextActive = activeHeadingIndex(nextOutline, head);
+    const nextCounts = countDoc(view.state.doc, selection);
+    if (!outlineEqual(ui.outline, nextOutline)) {
+      setUi("outline", nextOutline);
+    }
+    if (ui.activeHeading !== nextActive) {
+      setUi("activeHeading", nextActive);
+    }
+    if (
+      ui.counts.words !== nextCounts.words ||
+      ui.counts.chars !== nextCounts.chars ||
+      ui.counts.lines !== nextCounts.lines ||
+      ui.counts.selWords !== nextCounts.selWords ||
+      ui.counts.selChars !== nextCounts.selChars
+    ) {
+      setUi("counts", nextCounts);
+    }
+  };
+
+  const scheduleChromeFromEditor = (view: EditorView, docChanged: boolean) => {
+    if (!docChanged) {
+      const { from, to, empty, head } = view.state.selection;
+      const nextActive = activeHeadingIndex(outlineOf(view.state.doc), head);
+      if (ui.activeHeading !== nextActive) {
+        setUi("activeHeading", nextActive);
+      }
+      if (!empty || !lastSelectionEmpty) {
+        lastSelectionEmpty = empty;
+        const selection = empty ? "" : view.state.doc.textBetween(from, to, " ");
+        const nextCounts = countDoc(view.state.doc, selection);
+        if (
+          ui.counts.selWords !== nextCounts.selWords ||
+          ui.counts.selChars !== nextCounts.selChars
+        ) {
+          setUi("counts", nextCounts);
+        }
+      }
+      return;
+    }
+    if (chromeTimer) clearTimeout(chromeTimer);
+    chromeTimer = setTimeout(() => {
+      chromeTimer = null;
+      if (!view.isDestroyed) updateChromeFromEditor(view);
+    }, 120);
   };
 
   const applyFlagsToUiAndEditor = (flags: WindowFlags) => {
@@ -478,9 +513,11 @@ async function start() {
     () => (
       <App
         backend={backend}
-        onOutlineClick={(pos) => {
+        onOutlineClick={(pos, index) => {
           if (!editor) return;
-          const target = Math.min(pos + 1, editor.view.state.doc.content.size);
+          const livePos =
+            index !== undefined ? (outlineOf(editor.view.state.doc)[index]?.pos ?? pos) : pos;
+          const target = Math.min(livePos + 1, editor.view.state.doc.content.size);
           editor.view.dispatch(
             editor.view.state.tr.setSelection(TextSelection.near(editor.view.state.doc.resolve(target))).scrollIntoView(),
           );
@@ -515,9 +552,9 @@ async function start() {
             typewriterMode: currentFlags.typewriterMode,
             readOnly: currentFlags.readOnly,
             assetUrl: (src) => resolveAssetUrl(src, windowLabel),
-            onChange: (view) => {
-              updateChromeFromEditor(view);
-              search.refresh();
+            onChange: (view, tr) => {
+              scheduleChromeFromEditor(view, tr.docChanged);
+              if (tr.docChanged) search.refresh();
             },
             onDirtyChange: (dirty) => setUi("dirty", dirty),
             onModeChange: async (mode) => {

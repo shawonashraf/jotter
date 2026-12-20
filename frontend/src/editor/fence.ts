@@ -7,9 +7,10 @@
 // licensed under the Apache License, Version 2.0.
 
 import type { Node as PMNode } from "prosemirror-model";
-import { Plugin, PluginKey, TextSelection, type Transaction } from "prosemirror-state";
+import { Plugin, PluginKey, TextSelection } from "prosemirror-state";
 import { Decoration, DecorationSet, type EditorView, type NodeView, type ViewMutationRecord } from "prosemirror-view";
 import { type CodeMirrorStatic, codemirror, loadMode, modeInfo } from "../cm";
+import { changedRanges } from "./blockwise";
 import { isFocused } from "./focus";
 import { langOf } from "./schema";
 
@@ -178,6 +179,27 @@ const modesChanged = "jotter-highlight-modes";
 let cmInstance: CodeMirrorStatic | null = null;
 const specs = new Map<string, string | null>();
 let pendingView: EditorView | null = null;
+const loadedBatch = new Set<string>();
+let batchTimer: ReturnType<typeof setTimeout> | null = null;
+
+interface TokenSpan {
+  offset: number;
+  len: number;
+  cls: string;
+}
+
+const tokenCache = new WeakMap<PMNode, { spec: string; tokens: TokenSpan[] }>();
+
+function flushLoadedModes(): void {
+  batchTimer = null;
+  if (!loadedBatch.size) return;
+  const langs = new Set(loadedBatch);
+  loadedBatch.clear();
+  const view = pendingView;
+  if (view && !view.isDestroyed) {
+    view.dispatch(view.state.tr.setMeta(modesChanged, langs).setMeta("addToHistory", false));
+  }
+}
 
 function requestMode(lang: string): void {
   if (specs.has(lang)) return;
@@ -192,10 +214,8 @@ function requestMode(lang: string): void {
       console.warn(`[jotter] no highlighting for ${lang}:`, e);
       return;
     }
-    const view = pendingView;
-    if (view && !view.isDestroyed) {
-      view.dispatch(view.state.tr.setMeta(modesChanged, true).setMeta("addToHistory", false));
-    }
+    loadedBatch.add(lang);
+    if (!batchTimer) batchTimer = setTimeout(flushLoadedModes, 0);
   })();
 }
 
@@ -211,20 +231,28 @@ function fenceDecorations(node: PMNode, pos: number): Decoration[] {
   const spec = specs.get(lang);
   if (spec === undefined) requestMode(lang);
   if (!spec || !cmInstance) return [];
-  const out: Decoration[] = [];
-  let at = pos + 1;
-  cmInstance.runMode(node.textContent, spec, (text, style) => {
-    if (style) {
-      const cls = style
-        .split(" ")
-        .filter(Boolean)
-        .map((s) => `cm-${s}`)
-        .join(" ");
-      out.push(Decoration.inline(at, at + text.length, { class: cls }));
-    }
-    at += text.length;
-  });
-  return out;
+
+  let cached = tokenCache.get(node);
+  if (!cached || cached.spec !== spec) {
+    const tokens: TokenSpan[] = [];
+    let offset = 0;
+    cmInstance.runMode(node.textContent, spec, (text, style) => {
+      if (style) {
+        const cls = style
+          .split(" ")
+          .filter(Boolean)
+          .map((s) => `cm-${s}`)
+          .join(" ");
+        tokens.push({ offset, len: text.length, cls });
+      }
+      offset += text.length;
+    });
+    cached = { spec, tokens };
+    tokenCache.set(node, cached);
+  }
+
+  const base = pos + 1;
+  return cached.tokens.map((t) => Decoration.inline(base + t.offset, base + t.offset + t.len, { class: t.cls }));
 }
 
 function buildHighlights(doc: PMNode): DecorationSet {
@@ -239,23 +267,28 @@ function buildHighlights(doc: PMNode): DecorationSet {
   return DecorationSet.create(doc, decos);
 }
 
-function changedRanges(tr: Transaction): [number, number][] {
-  const ranges: [number, number][] = [];
-  tr.mapping.maps.forEach((map, i) => {
-    const rest = tr.mapping.slice(i + 1);
-    map.forEach((_oldStart, _oldEnd, start, end) => {
-      ranges.push([rest.map(start, -1), rest.map(end, 1)]);
-    });
-  });
-  return ranges;
-}
-
 export const highlightPlugin = new Plugin<DecorationSet>({
   key: highlightKey,
   state: {
     init: (_, state) => buildHighlights(state.doc),
     apply(tr, set) {
-      if (tr.getMeta(modesChanged)) return buildHighlights(tr.doc);
+      const loaded = tr.getMeta(modesChanged) as Set<string> | boolean | undefined;
+      if (loaded) {
+        if (loaded === true) return buildHighlights(tr.doc);
+        let next = tr.docChanged ? set.map(tr.mapping, tr.doc) : set;
+        tr.doc.nodesBetween(0, tr.doc.content.size, (node, pos) => {
+          const lang = langFor(node);
+          if (lang !== null) {
+            if (loaded.has(lang)) {
+              const end = pos + node.nodeSize;
+              next = next.remove(next.find(pos, end)).add(tr.doc, fenceDecorations(node, pos));
+            }
+            return false;
+          }
+          return !node.isTextblock;
+        });
+        return next;
+      }
       if (!tr.docChanged) return set;
       let next = set.map(tr.mapping, tr.doc);
       for (const [from, to] of changedRanges(tr)) {

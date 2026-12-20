@@ -6,6 +6,7 @@
 
 import type { Node as PMNode } from "prosemirror-model";
 import { createStore } from "solid-js/store";
+import { diffBlocks } from "../editor/sync";
 
 interface SidebarState {
   sidebar: boolean;
@@ -89,14 +90,47 @@ export const [ui, setUi] = createStore({
   },
 });
 
+const outlineCache = new WeakMap<PMNode, OutlineItem[]>();
+
 export function outlineOf(doc: PMNode): OutlineItem[] {
-  const out: OutlineItem[] = [];
-  doc.forEach((node, pos) => {
-    if (node.type.name === "heading") {
-      out.push({ level: node.attrs.level, text: node.textContent, pos });
-    }
-  });
+  let out = outlineCache.get(doc);
+  if (!out) {
+    out = [];
+    doc.forEach((node, pos) => {
+      if (node.type.name === "heading") {
+        out!.push({ level: node.attrs.level, text: node.textContent, pos });
+      }
+    });
+    outlineCache.set(doc, out);
+  }
   return out;
+}
+
+/** True when two outlines have identical heading structure (ignoring shifted positions). */
+export function outlineEqual(a: readonly OutlineItem[], b: readonly OutlineItem[]): boolean {
+  if (a === b) return true;
+  if (a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i].level !== b[i].level || a[i].text !== b[i].text) return false;
+  }
+  return true;
+}
+
+/** Binary search for the last heading at or before `head` (`O(log H)`). */
+export function activeHeadingIndex(outline: readonly OutlineItem[], head: number): number {
+  let lo = 0;
+  let hi = outline.length - 1;
+  let idx = -1;
+  while (lo <= hi) {
+    const mid = (lo + hi) >>> 1;
+    if (outline[mid].pos <= head) {
+      idx = mid;
+      lo = mid + 1;
+    } else {
+      hi = mid - 1;
+    }
+  }
+  return idx;
 }
 
 // CJK characters count as one word each, matching Typora 1 behavior.
@@ -153,7 +187,59 @@ function countBlock(block: PMNode): BlockCounts {
   return c;
 }
 
-export function countDoc(doc: PMNode, selection = ""): Counts {
+interface RawDocTotals {
+  words: number;
+  chars: number;
+  newlines: number;
+  length: number;
+  parts: number;
+}
+
+const docTotalsCache = new WeakMap<PMNode, RawDocTotals>();
+let lastCountedDoc: PMNode | null = null;
+let lastCountedRaw: RawDocTotals | null = null;
+
+function rawDocTotals(doc: PMNode): RawDocTotals {
+  const cached = docTotalsCache.get(doc);
+  if (cached) return cached;
+
+  let raw: RawDocTotals;
+  if (lastCountedDoc && lastCountedRaw) {
+    const diff = diffBlocks(lastCountedDoc, doc);
+    if (!diff) {
+      raw = { ...lastCountedRaw };
+    } else if (diff.delete + diff.insert.length < doc.childCount / 2) {
+      raw = { ...lastCountedRaw };
+      for (let i = diff.start; i < diff.start + diff.delete; i++) {
+        const c = countBlock(lastCountedDoc.child(i));
+        raw.words -= c.words;
+        raw.chars -= c.chars;
+        raw.newlines -= c.newlines;
+        raw.length -= c.length;
+        if (c.text) raw.parts--;
+      }
+      for (const block of diff.insert) {
+        const c = countBlock(block);
+        raw.words += c.words;
+        raw.chars += c.chars;
+        raw.newlines += c.newlines;
+        raw.length += c.length;
+        if (c.text) raw.parts++;
+      }
+    } else {
+      raw = sumAllBlocks(doc);
+    }
+  } else {
+    raw = sumAllBlocks(doc);
+  }
+
+  docTotalsCache.set(doc, raw);
+  lastCountedDoc = doc;
+  lastCountedRaw = raw;
+  return raw;
+}
+
+function sumAllBlocks(doc: PMNode): RawDocTotals {
   let words = 0;
   let chars = 0;
   let newlines = 0;
@@ -167,12 +253,17 @@ export function countDoc(doc: PMNode, selection = ""): Counts {
     length += c.length;
     if (c.text) parts++;
   });
-  const breaks = Math.max(0, parts - 1);
+  return { words, chars, newlines, length, parts };
+}
+
+export function countDoc(doc: PMNode, selection = ""): Counts {
+  const raw = rawDocTotals(doc);
+  const breaks = Math.max(0, raw.parts - 1);
   return {
-    words,
-    chars,
-    lines: length + breaks ? newlines + breaks + 1 : 0,
-    selWords: countWords(selection),
+    words: raw.words,
+    chars: raw.chars,
+    lines: raw.length + breaks ? raw.newlines + breaks + 1 : 0,
+    selWords: selection ? countWords(selection) : 0,
     selChars: selection.length,
   };
 }

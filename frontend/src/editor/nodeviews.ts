@@ -305,6 +305,8 @@ class ImageView implements NodeView {
     this.source.contentEditable = this.view.editable ? "plaintext-only" : "false";
     this.source.spellcheck = false;
     this.img = document.createElement("img");
+    this.img.setAttribute("loading", "lazy");
+    this.img.setAttribute("decoding", "async");
     this.dom.append(this.source, this.img);
     this.source.addEventListener("beforeinput", (e) => {
       if (!this.view.editable) e.preventDefault();

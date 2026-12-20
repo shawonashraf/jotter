@@ -19,7 +19,7 @@ import { WordCount } from "./WordCount";
 
 export interface ChromeProps {
   backend: Backend;
-  onOutlineClick(pos: number): void;
+  onOutlineClick(pos: number, index?: number): void;
   onOpenFile(path: string): void;
   onOpenMatch(path: string, line: number): void;
   selectedText(): string;

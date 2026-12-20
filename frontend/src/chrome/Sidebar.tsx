@@ -12,7 +12,7 @@ import { type OutlineItem, saveSidebar, setUi, ui } from "./store";
 
 export interface SidebarProps {
   backend: Backend;
-  onOutlineClick(pos: number): void;
+  onOutlineClick(pos: number, index?: number): void;
   onOpenFile(path: string): void;
   onOpenMatch(path: string, line: number): void;
   selectedText(): string;
@@ -189,7 +189,7 @@ function TreeRow(props: { entry: FileEntry; onOpenFile(path: string): void }) {
   );
 }
 
-function OutlineEntry(props: { node: OutlineNode; onClick(pos: number): void }) {
+function OutlineEntry(props: { node: OutlineNode; onClick(pos: number, index?: number): void }) {
   const active = () => props.node.index === ui.activeHeading;
   return (
     <li
@@ -199,7 +199,7 @@ function OutlineEntry(props: { node: OutlineNode; onClick(pos: number): void }) 
       <div
         class="outline-item"
         classList={{ "outline-item-active": active() }}
-        onClick={() => props.onClick(props.node.item.pos)}
+        onClick={() => props.onClick(props.node.item.pos, props.node.index)}
       >
         <span class="outline-expander" />
         <span class="outline-label" classList={{ "outline-active": active() }}>

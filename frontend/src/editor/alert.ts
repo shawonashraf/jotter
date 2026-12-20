@@ -6,7 +6,8 @@
 
 import { DOMSerializer, Fragment, type Node as PMNode } from "prosemirror-model";
 import { type Command, Plugin, PluginKey, TextSelection } from "prosemirror-state";
-import { Decoration, DecorationSet, type NodeView } from "prosemirror-view";
+import { Decoration, type DecorationSet, type NodeView } from "prosemirror-view";
+import { buildAll, changedRanges, rebuild } from "./blockwise";
 import { schema } from "./schema";
 
 const n = schema.nodes;
@@ -86,32 +87,67 @@ function label(type: AlertType): HTMLElement {
   return outer;
 }
 
-export const alertPlugin = new Plugin({
-  key: new PluginKey("jotter-alert"),
-  props: {
-    decorations(state) {
-      const decos: Decoration[] = [];
+function alertDecorations(doc: PMNode, from: number, to: number, head: number): Decoration[] {
+  const decos: Decoration[] = [];
+  doc.nodesBetween(from, to, (node, pos) => {
+    if (node.type !== n.blockquote) return node.isBlock && !node.isTextblock;
+    const alert = alertOf(node);
+    if (alert) {
+      const start = pos + 2;
+      const end = start + alert.length;
+      const editing = head >= start && head <= end;
+      decos.push(
+        Decoration.widget(start, () => label(alert.type), {
+          side: -1,
+          key: `alert-${alert.type}`,
+          ignoreSelection: true,
+        }),
+        Decoration.inline(start, end, { class: editing ? "md-alert-src md-expand" : "md-alert-src" }),
+      );
+    }
+    return true;
+  });
+  return decos;
+}
+
+function insideBlockquote(doc: PMNode, pos: number): boolean {
+  const $pos = doc.resolve(Math.min(Math.max(pos, 0), doc.content.size));
+  for (let d = $pos.depth; d > 0; d--) {
+    if ($pos.node(d).type === n.blockquote) return true;
+  }
+  return false;
+}
+
+const alertKey = new PluginKey<DecorationSet>("jotter-alert");
+
+export const alertPlugin = new Plugin<DecorationSet>({
+  key: alertKey,
+  state: {
+    init: (_, state) =>
+      buildAll(state.doc, (doc, from, to) => alertDecorations(doc, from, to, state.selection.head)),
+    apply(tr, set, prev, state) {
       const head = state.selection.head;
-      state.doc.descendants((node, pos) => {
-        if (node.type !== n.blockquote) return node.isBlock && !node.isTextblock;
-        const alert = alertOf(node);
-        if (alert) {
-          const from = pos + 2;
-          const to = from + alert.length;
-          const editing = head >= from && head <= to;
-          decos.push(
-            Decoration.widget(from, () => label(alert.type), {
-              side: -1,
-              key: `alert-${alert.type}`,
-              ignoreSelection: true,
-            }),
-            Decoration.inline(from, to, { class: editing ? "md-alert-src md-expand" : "md-alert-src" }),
-          );
+      if (!tr.docChanged) {
+        if (head === prev.selection.head) return set;
+        if (!insideBlockquote(state.doc, prev.selection.head) && !insideBlockquote(state.doc, head)) {
+          return set;
         }
-        return true;
-      });
-      return decos.length ? DecorationSet.create(state.doc, decos) : null;
+        return rebuild(
+          set,
+          tr,
+          [
+            [prev.selection.head, prev.selection.head],
+            [head, head],
+          ],
+          (doc, from, to) => alertDecorations(doc, from, to, head),
+        );
+      }
+      const ranges = changedRanges(tr, [tr.mapping.map(prev.selection.head), head]);
+      return rebuild(set, tr, ranges, (doc, from, to) => alertDecorations(doc, from, to, head));
     },
+  },
+  props: {
+    decorations: (state) => alertKey.getState(state),
   },
 });
 
