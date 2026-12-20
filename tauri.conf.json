@@ -20,7 +20,7 @@
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob:; font-src 'self' http://jotter-theme.localhost data:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost"
     }
   },
   "bundle": {

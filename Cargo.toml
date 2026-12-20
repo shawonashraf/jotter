@@ -42,6 +42,7 @@ name = "jotter"
 path = "src/main.rs"
 
 [dependencies]
+jotter-md = { path = "crates/md" }
 jotter-document-core = { path = "crates/document-core" }
 jotter-file-service = { path = "crates/file-service" }
 jotter-theme-service = { path = "crates/theme-service" }

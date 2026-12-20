@@ -186,7 +186,7 @@ fn path_starts_with(path: &Path, root: &Path) -> bool {
     }
 }
 
-fn is_sensitive(path: &Path) -> bool {
+pub fn is_sensitive_path(path: &Path) -> bool {
     let components: Vec<String> = path
         .components()
         .map(|component| component.as_os_str().to_string_lossy().to_string())
@@ -225,6 +225,10 @@ fn is_sensitive(path: &Path) -> bool {
         }
     }
     false
+}
+
+fn is_sensitive(path: &Path) -> bool {
+    is_sensitive_path(path)
 }
 
 #[cfg(test)]

@@ -1968,6 +1968,7 @@ dependencies = [
  "jotter-export-service",
  "jotter-file-service",
  "jotter-ipc",
+ "jotter-md",
  "jotter-theme-service",
  "rfd",
  "serde",

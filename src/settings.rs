@@ -5,6 +5,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use jotter_md::Flavor;
 use serde::{Deserialize, Serialize};
 
 pub use jotter_theme_service::{Appearance, ThemeSelection};
@@ -19,6 +20,10 @@ pub struct Settings {
     pub allow_remote: bool,
     pub allow_yaml_export_settings: bool,
     pub workspace_root: Option<String>,
+    pub flavor: Flavor,
+    pub auto_number_math: bool,
+    pub show_status_bar: bool,
+    pub themes_dir: Option<String>,
 }
 
 impl Default for Settings {
@@ -26,13 +31,17 @@ impl Default for Settings {
         Self {
             appearance: Appearance::Auto,
             theme: ThemeSelection {
-                light: "github".to_string(),
-                dark: "night".to_string(),
+                light: "jotter-light".to_string(),
+                dark: "jotter-dark".to_string(),
                 appearance: Appearance::Auto,
             },
             allow_remote: false,
             allow_yaml_export_settings: false,
             workspace_root: None,
+            flavor: Flavor::default(),
+            auto_number_math: true,
+            show_status_bar: true,
+            themes_dir: None,
         }
     }
 }
@@ -52,7 +61,9 @@ impl SettingsFile {
     }
 
     pub fn save(path: &Path, settings: &Settings) -> Result<(), String> {
-        if let Some(parent) = path.parent() {
+        if let Some(parent) = path.parent()
+            && !parent.as_os_str().is_empty()
+        {
             fs::create_dir_all(parent).map_err(|error| error.to_string())?;
         }
         let bytes = serde_json::to_vec_pretty(settings).map_err(|error| error.to_string())?;

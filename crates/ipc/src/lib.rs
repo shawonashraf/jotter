@@ -9,4 +9,4 @@ pub use error::IpcError;
 pub use message::{
     ExportFormat, IpcMessage, IpcRequest, IpcResponse, ResponseResult, PROTOCOL_VERSION,
 };
-pub use router::{IpcRouter, DEFAULT_MAX_MESSAGE_BYTES};
+pub use router::{is_sensitive_path, IpcRouter, DEFAULT_MAX_MESSAGE_BYTES};
