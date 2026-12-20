@@ -4,12 +4,12 @@ use std::fs;
 use jotter::app::{apply_startup_csp, load_startup_settings};
 use jotter::protocols::{
     DEFAULT_CSP, ProtocolError, STRICT_CSP, asset_protocol_response, build_csp,
-    mime_type_for_path, resolve_asset_request, resolve_theme_request,
+    mime_type_for_path, resolve_asset_request, resolve_theme_request, theme_protocol_response,
 };
 use jotter::settings::Settings;
 use jotter::state::{AppState, WindowFlags, WindowSession};
 use jotter_document_core::Document;
-use tauri::http::{Request, StatusCode};
+use tauri::http::{Request, StatusCode, header};
 
 #[test]
 fn theme_protocol_serves_exact_bytes_and_blocks_traversal() {
@@ -247,6 +247,55 @@ fn asset_protocol_response_rejects_mismatched_caller_label() {
 
     let empty_caller = asset_protocol_response(&state, "", &req_main);
     assert_eq!(empty_caller.status(), StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn theme_protocol_response_sets_cors_header_for_cross_origin_fonts() {
+    let temp = tempfile::tempdir().unwrap();
+    let themes_dir = temp.path().join("themes");
+    let font_dir = themes_dir.join("ursine");
+    fs::create_dir_all(&font_dir).unwrap();
+    let font_bytes = b"wOF2-synthetic-font-bytes";
+    fs::write(font_dir.join("Adelle-Bold.woff2"), font_bytes).unwrap();
+    fs::write(themes_dir.join("ursine-polar.css"), b"body {}\n").unwrap();
+
+    let state = AppState::new(themes_dir, Settings::default(), None, false);
+
+    let font_req = Request::builder()
+        .uri("http://jotter-theme.localhost/ursine/Adelle-Bold.woff2")
+        .body(Vec::new())
+        .unwrap();
+    let font_resp = theme_protocol_response(&state, &font_req);
+    assert_eq!(font_resp.status(), StatusCode::OK);
+    assert_eq!(font_resp.body(), font_bytes);
+    assert_eq!(
+        font_resp
+            .headers()
+            .get(header::CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok()),
+        Some("font/woff2")
+    );
+    assert_eq!(
+        font_resp
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .and_then(|v| v.to_str().ok()),
+        Some("*")
+    );
+
+    let css_req = Request::builder()
+        .uri("http://jotter-theme.localhost/ursine-polar.css")
+        .body(Vec::new())
+        .unwrap();
+    let css_resp = theme_protocol_response(&state, &css_req);
+    assert_eq!(css_resp.status(), StatusCode::OK);
+    assert_eq!(
+        css_resp
+            .headers()
+            .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            .and_then(|v| v.to_str().ok()),
+        Some("*")
+    );
 }
 
 #[test]

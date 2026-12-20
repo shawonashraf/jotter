@@ -129,6 +129,7 @@ pub fn mime_type_for_path(path: &Path) -> &'static str {
         Some("woff2") => "font/woff2",
         Some("ttf") => "font/ttf",
         Some("otf") => "font/otf",
+        Some("ttc") => "font/collection",
         Some("eot") => "application/vnd.ms-fontobject",
         Some("wasm") => "application/wasm",
         Some("txt" | "md" | "markdown") => "text/plain; charset=utf-8",
@@ -200,6 +201,12 @@ fn serve_raw_file(path: &Path, sandbox_asset: bool) -> Response<Vec<u8>> {
         .header(header::CACHE_CONTROL, "no-store");
     if sandbox_asset {
         builder = builder.header(header::CONTENT_SECURITY_POLICY, "sandbox");
+    } else {
+        // `@font-face` fetches from `http://tauri.localhost` / `tauri://localhost`
+        // to `http://jotter-theme.localhost` / `jotter-theme://localhost` are
+        // cross-origin CORS requests per the CSS Fonts spec and fail silently
+        // without `Access-Control-Allow-Origin`.
+        builder = builder.header(header::ACCESS_CONTROL_ALLOW_ORIGIN, "*");
     }
     builder
         .body(bytes)
