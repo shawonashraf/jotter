@@ -43,7 +43,7 @@ export interface ParsedDocJson {
 }
 
 export const DEFAULT_FLAVOR: Flavor = {
-  inlineMath: false,
+  inlineMath: true,
   highlight: false,
   subscript: false,
   superscript: false,

@@ -240,7 +240,7 @@ export const DEFAULT_SETTINGS: Settings = {
   allowRemote: true,
   allowYamlExportSettings: false,
   workspaceRoot: null,
-  flavor: { inlineMath: false, highlight: false, subscript: false, superscript: false },
+  flavor: { inlineMath: true, highlight: false, subscript: false, superscript: false },
   autoNumberMath: true,
   showStatusBar: true,
   themesDir: null,

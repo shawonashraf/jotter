@@ -43,7 +43,7 @@ import {
   type ViewTogglePayload,
   type WindowFlags,
 } from "./ipc";
-import { type Flavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
+import { type Flavor, getFlavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
 import { getMathOptions, setMathOptions } from "./math";
 
 function makePmSearchTarget(getEditor: () => EditorHandle | null): SearchTarget {
@@ -357,7 +357,23 @@ async function start() {
   });
 
   backend.onSettingsChanged((next) => {
+    const prevFlavor = getFlavor();
+    const flavorChanged =
+      prevFlavor.inlineMath !== next.flavor.inlineMath ||
+      prevFlavor.highlight !== next.flavor.highlight ||
+      prevFlavor.subscript !== next.flavor.subscript ||
+      prevFlavor.superscript !== next.flavor.superscript;
     setFlavor(next.flavor);
+    if (flavorChanged && editor && !source?.active) {
+      const currentEditor = editor;
+      const flush = currentEditor.sync?.flush() ?? Promise.resolve();
+      void flush
+        .then(() => backend.initialDocument())
+        .then((snap) => {
+          currentEditor.loadDoc(snap.source, snap.version);
+          updateChromeFromEditor(currentEditor.view);
+        }, report);
+    }
     if (next.autoNumberMath !== getMathOptions().autoNumber) {
       setMathOptions({ autoNumber: next.autoNumberMath });
       refreshMathBlocks();

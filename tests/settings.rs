@@ -10,7 +10,13 @@ fn defaults_allow_remote_and_block_yaml_export_settings() {
     assert_eq!(settings.appearance, Appearance::Auto);
     assert_eq!(settings.theme.light, "jotter-light");
     assert_eq!(settings.theme.dark, "jotter-dark");
-    assert_eq!(settings.flavor, Flavor::default());
+    assert_eq!(
+        settings.flavor,
+        Flavor {
+            inline_math: true,
+            ..Flavor::default()
+        }
+    );
     assert!(settings.auto_number_math);
     assert!(settings.show_status_bar);
     assert_eq!(settings.themes_dir, None);
@@ -75,6 +81,12 @@ fn partial_legacy_settings_json_fills_new_defaults() {
     assert_eq!(loaded.theme.dark, "jotter-dark");
     assert!(loaded.auto_number_math);
     assert!(loaded.show_status_bar);
-    assert_eq!(loaded.flavor, Flavor::default());
+    assert_eq!(
+        loaded.flavor,
+        Flavor {
+            inline_math: true,
+            ..Flavor::default()
+        }
+    );
     assert_eq!(loaded.themes_dir, None);
 }

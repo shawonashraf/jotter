@@ -7,7 +7,7 @@
 import { InputRule, inputRules, textblockTypeInputRule, wrappingInputRule } from "prosemirror-inputrules";
 import type { MarkType, Node as PMNode } from "prosemirror-model";
 import type { EditorState } from "prosemirror-state";
-import { getFlavor } from "../md";
+import { type Flavor, getFlavor } from "../md";
 import { schema } from "./schema";
 
 const n = schema.nodes;
@@ -17,8 +17,10 @@ function markRule(
   regexp: RegExp,
   type: MarkType,
   attrs?: (match: RegExpMatchArray) => Record<string, unknown>,
+  enabled?: () => boolean,
 ) {
   return new InputRule(regexp, (state, match, start, end) => {
+    if (enabled && !enabled()) return null;
     const span = match[1];
     const content = match[match.length - 1];
     if (!span || !content || rangeHasCode(state, start, end)) return null;
@@ -41,13 +43,20 @@ function rangeHasCode(state: EditorState, from: number, to: number): boolean {
   return code;
 }
 
-function nodeRule(regexp: RegExp, make: (match: RegExpMatchArray) => PMNode) {
+function nodeRule(
+  regexp: RegExp,
+  make: (match: RegExpMatchArray) => PMNode,
+  enabled?: () => boolean,
+) {
   return new InputRule(regexp, (state, match, start, end) => {
+    if (enabled && !enabled()) return null;
     if (rangeHasCode(state, start, end)) return null;
     const from = start + match[0].length - match[1].length;
     return state.tr.replaceWith(from, end, make(match));
   });
 }
+
+const flavorEnabled = (key: keyof Flavor) => () => getFlavor()[key];
 
 const taskRule = new InputRule(/^\[( |x|X)\]\s$/, (state, match, start, end) => {
   const $start = state.doc.resolve(start);
@@ -59,8 +68,6 @@ const taskRule = new InputRule(/^\[( |x|X)\]\s$/, (state, match, start, end) => 
 });
 
 export function markdownInputRules() {
-  const flavor = getFlavor();
-  const optional = (on: boolean, rule: InputRule) => (on ? [rule] : []);
   return inputRules({
     rules: [
       textblockTypeInputRule(/^(#{1,6})\s$/, n.heading, (match) => ({ level: match[1].length })),
@@ -79,14 +86,13 @@ export function markdownInputRules() {
       markRule(/(?:^|[^_\w\\])(_([^_\s](?:[^_]*[^_\s])?)_)$/, m.em, () => ({ markup: "_" })),
       markRule(/(?:^|[^`\\])(`([^`]+)`)$/, m.code),
       markRule(/(?:^|[^~\\])(~~([^~\s](?:[^~]*[^~\s])?)~~)$/, m.strike),
-      ...optional(flavor.highlight, markRule(/(?:^|[^=\\])(==([^=\s](?:[^=]*[^=\s])?)==)$/, m.highlight)),
-      ...optional(flavor.superscript, markRule(/(?:^|[^^\\])(\^([^^\s](?:[^^]*[^^\s])?)\^)$/, m.sup)),
-      ...optional(flavor.subscript, markRule(/(?:^|[^~\\])(~([^~\s](?:[^~]*[^~\s])?)~)$/, m.sub)),
-      ...optional(
-        flavor.inlineMath,
-        nodeRule(/(?:^|[^$\\])(\$([^$\s](?:[^$]*[^$\s])?)\$)$/, (match) =>
-          n.math_inline.create({ tex: match[2] }),
-        ),
+      markRule(/(?:^|[^=\\])(==([^=\s](?:[^=]*[^=\s])?)==)$/, m.highlight, undefined, flavorEnabled("highlight")),
+      markRule(/(?:^|[^^\\])(\^([^^\s](?:[^^]*[^^\s])?)\^)$/, m.sup, undefined, flavorEnabled("superscript")),
+      markRule(/(?:^|[^~\\])(~([^~\s](?:[^~]*[^~\s])?)~)$/, m.sub, undefined, flavorEnabled("subscript")),
+      nodeRule(
+        /(?:^|[^$\\])(\$([^$\s](?:[^$]*[^$\s])?)\$)$/,
+        (match) => n.math_inline.create({ tex: match[2] }),
+        flavorEnabled("inlineMath"),
       ),
       nodeRule(/(!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\))$/, (match) =>
         n.image.create({ alt: match[2], src: match[3], title: match[4] ?? "" }),

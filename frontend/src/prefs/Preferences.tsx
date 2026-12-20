@@ -175,7 +175,6 @@ export function Preferences(props: { backend: Backend; settings: Settings; theme
     },
     {
       name: "Markdown",
-      note: "(Syntax changes take effect in newly loaded or reloaded documents.)",
       groups: [
         {
           title: "Syntax Support",
