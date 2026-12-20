@@ -12,17 +12,25 @@ import type { DiagramPanelHandle } from "./fence";
 
 const panels = new Map<Element, DiagramPanel>();
 
-const observer =
-  typeof IntersectionObserver === "undefined"
-    ? null
-    : new IntersectionObserver(
-        (entries) => {
-          for (const entry of entries) {
-            if (entry.isIntersecting) panels.get(entry.target)?.show();
-          }
-        },
-        { rootMargin: "800px 0px" },
-      );
+const observers = new Map<Element | null, IntersectionObserver>();
+
+function getObserver(fence: Element): IntersectionObserver | null {
+  if (typeof IntersectionObserver === "undefined") return null;
+  const root = fence.closest("content");
+  let obs = observers.get(root);
+  if (!obs) {
+    obs = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) panels.get(entry.target)?.show();
+        }
+      },
+      { root, rootMargin: "800px 0px" },
+    );
+    observers.set(root, obs);
+  }
+  return obs;
+}
 
 export class DiagramPanel {
   readonly panel: HTMLElement;
@@ -32,6 +40,7 @@ export class DiagramPanel {
   private drawn: string | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private drawing: Promise<void> = Promise.resolve();
+  private observer: IntersectionObserver | null = null;
 
   constructor(
     private fence: HTMLElement,
@@ -51,15 +60,28 @@ export class DiagramPanel {
     this.panel.append(header, this.preview, this.error);
 
     panels.set(fence, this);
-    if (observer) observer.observe(fence);
-    else this.show();
+    if (typeof IntersectionObserver === "undefined") {
+      this.show();
+    } else if (fence.isConnected) {
+      this.observer = getObserver(fence);
+      this.observer?.observe(fence);
+    } else {
+      const attach = () => {
+        if (!panels.has(this.fence) || this.visible) return;
+        this.observer = getObserver(this.fence);
+        this.observer?.observe(this.fence);
+      };
+      if (typeof requestAnimationFrame !== "undefined") requestAnimationFrame(attach);
+      else queueMicrotask(attach);
+    }
   }
 
   /** Attach the panel and render once the fence enters the viewport buffer. */
   show(): void {
     if (this.visible) return;
     this.visible = true;
-    observer?.unobserve(this.fence);
+    this.observer?.unobserve(this.fence);
+    this.observer = null;
     this.fence.classList.add("md-diagram", "md-fences-advanced");
     this.fence.append(this.panel);
     void this.draw();
@@ -121,7 +143,8 @@ export class DiagramPanel {
 
   destroy(): void {
     if (this.timer) clearTimeout(this.timer);
-    observer?.unobserve(this.fence);
+    this.observer?.unobserve(this.fence);
+    this.observer = null;
     panels.delete(this.fence);
     this.panel.remove();
     this.fence.classList.remove("md-diagram", "md-fences-advanced");

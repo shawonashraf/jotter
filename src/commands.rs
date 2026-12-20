@@ -16,7 +16,7 @@ use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::export_bridge::{RenderPayload, TauriSvgRenderer};
-use crate::menu::{self, MenuHandles};
+use crate::menu::MenuRegistry;
 use crate::settings::Settings;
 use crate::state::{
     AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession, absolute_path,
@@ -144,10 +144,10 @@ fn ensure_session_exists(state: &AppState, label: &str) -> Result<(), String> {
 
 fn refresh_recents_ui(app: &AppHandle, state: &AppState) {
     let _ = lock(&state.files).map(|files| files.save_recents());
-    if let Some(handles) = app.try_state::<MenuHandles>()
+    if let Some(registry) = app.try_state::<MenuRegistry>()
         && let Ok(files) = state.files.lock()
     {
-        let _ = menu::refresh_recents_menu(app, handles.inner(), files.recent_files());
+        registry.refresh_recents_menu(app, files.recent_files());
     }
 }
 
@@ -664,13 +664,13 @@ pub fn update_settings(
     let saved = state.apply_settings_update(settings)?;
 
     if previous.themes_dir != saved.themes_dir
-        && let Some(handles) = app.try_state::<MenuHandles>()
+        && let Some(registry) = app.try_state::<MenuRegistry>()
     {
         let themes = windows::list_theme_infos(state.inner()).unwrap_or_default();
         let active = state
             .active_theme_name()
             .unwrap_or_else(|_| "jotter-light".to_string());
-        let _ = menu::refresh_themes_menu(&app, handles.inner(), &themes, &active);
+        registry.refresh_themes_menu(&app, &themes, &active);
     }
     if previous.appearance != saved.appearance
         || previous.theme != saved.theme
@@ -860,9 +860,8 @@ pub fn set_window_flags(
             .ok_or_else(|| format!("window session not found: {label}"))?;
         session.flags = flags;
     }
-    let is_focused = lock(&state.focused_window)?.as_deref() == Some(label);
-    if is_focused && let Some(handles) = app.try_state::<MenuHandles>() {
-        menu::sync_view_checks(handles.inner(), &flags);
+    if let Some(registry) = app.try_state::<MenuRegistry>() {
+        registry.sync_view_checks(label, &flags);
     }
     let _ = app.emit_to(label, "window-flags-changed", flags);
     Ok(flags)

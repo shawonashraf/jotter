@@ -8,7 +8,7 @@ use serde::Serialize;
 use tauri::webview::WebviewWindowBuilder;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
-use crate::menu::{self, MenuHandles};
+use crate::menu::{self, MenuRegistry};
 use crate::state::{AppState, WindowSession, lock};
 
 /// Theme stylesheet manifest served to the frontend without rewriting CSS bytes.
@@ -100,12 +100,19 @@ pub fn create_document_window(app: &AppHandle, label: &str) -> tauri::Result<Web
         .and_then(|sessions| sessions.get(label).map(window_title))
         .unwrap_or_else(|| "Untitled — jotter".to_string());
 
+    let flags = state
+        .sessions
+        .lock()
+        .ok()
+        .and_then(|sessions| sessions.get(label).map(|s| s.flags))
+        .unwrap_or_default();
     let window = WebviewWindowBuilder::new(app, label, WebviewUrl::App("index.html".into()))
         .title(title)
         .inner_size(1200.0, 900.0)
         .min_inner_size(640.0, 480.0)
         .resizable(true)
         .build()?;
+    menu::attach_window_menu(app, &window, state.inner(), &flags)?;
     attach_document_window_handlers(app, &window);
     let _ = window.set_focus();
     Ok(window)
@@ -120,11 +127,11 @@ pub fn attach_document_window_handlers(app: &AppHandle, window: &WebviewWindow) 
             if let Ok(mut focused) = state.focused_window.lock() {
                 *focused = Some(label.clone());
             }
-            if let Some(menu_handles) = handle.try_state::<MenuHandles>()
+            if let Some(registry) = handle.try_state::<MenuRegistry>()
                 && let Ok(sessions) = state.sessions.lock()
                 && let Some(session) = sessions.get(&label)
             {
-                menu::sync_view_checks(menu_handles.inner(), &session.flags);
+                registry.sync_view_checks(&label, &session.flags);
             }
         }
         WindowEvent::CloseRequested { api, .. } => {
@@ -150,6 +157,9 @@ pub fn attach_document_window_handlers(app: &AppHandle, window: &WebviewWindow) 
             }
             if let Ok(mut sessions) = state.sessions.lock() {
                 sessions.remove(&label);
+            }
+            if let Some(registry) = handle.try_state::<MenuRegistry>() {
+                registry.remove(&label);
             }
             let remaining_docs = handle
                 .webview_windows()
@@ -333,8 +343,8 @@ pub fn theme_manifest_for(state: &AppState, name: Option<&str>) -> Result<ThemeM
 
 pub fn emit_theme_changed(app: &AppHandle, state: &AppState) {
     if let Ok(manifest) = theme_manifest_for(state, None) {
-        if let Some(menu_handles) = app.try_state::<MenuHandles>() {
-            menu::sync_theme_checks(menu_handles.inner(), &manifest.name);
+        if let Some(registry) = app.try_state::<MenuRegistry>() {
+            registry.sync_theme_checks(&manifest.name);
         }
         let _ = app.emit("theme-changed", manifest);
     }

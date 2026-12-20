@@ -15,5 +15,5 @@ No Typora proprietary assets are included in this repository. User-installed
 Typora 1 CSS themes may be loaded at runtime from a user-selected Themes
 folder; redistribution of any theme requires a separate license review.
 
-Third-party Rust crates are used under their respective licenses. See
-DEPENDENCIES.md for the inventory and license obligations.
+Third-party Rust crates and frontend packages are used under their respective
+licenses. See DEPENDENCIES.md for the inventory and license obligations.

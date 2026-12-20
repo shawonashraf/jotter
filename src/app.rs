@@ -99,13 +99,19 @@ pub fn run() {
                 }
             }
 
-            let (built_menu, menu_handles) = menu::build_menu(app.handle(), &state)?;
             app.manage(state);
-            app.manage(menu_handles);
-            app.set_menu(built_menu)?;
+            app.manage(menu::MenuRegistry::default());
             app.on_menu_event(|app, event| menu::handle_menu_event(app, event.id().as_ref()));
 
             if let Some(main) = app.get_webview_window("main") {
+                let state = app.state::<AppState>();
+                let flags = state
+                    .sessions
+                    .lock()
+                    .ok()
+                    .and_then(|sessions| sessions.get("main").map(|s| s.flags))
+                    .unwrap_or_default();
+                menu::attach_window_menu(app.handle(), &main, state.inner(), &flags)?;
                 windows::attach_document_window_handlers(app.handle(), &main);
                 windows::update_window_title(app.handle(), "main");
             }

@@ -11,6 +11,10 @@
   color: inherit;
 }
 
+.CodeMirror-cursor {
+  border-left-color: currentColor;
+}
+
 .CodeMirror.cm-s-inner {
   background: inherit;
 }

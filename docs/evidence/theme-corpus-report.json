@@ -1,0 +1,1680 @@
+{
+  "generatedAt": "2026-12-20T01:35:17.803Z",
+  "viewport": {
+    "width": 1200,
+    "height": 900
+  },
+  "deviceScaleFactors": [
+    1,
+    1.5,
+    2
+  ],
+  "themeCount": 12,
+  "expectedThemeCount": 12,
+  "distinctStyleSignatures": 12,
+  "note": "Unmodified runtime CSS bytes served via test route simulating jotter-theme://; zero CSS rewriting performed. No theme files are bundled in jotter.",
+  "themes": [
+    {
+      "theme": "github",
+      "cssFile": "github.css",
+      "sourceGroup": "typora-runtime-themes",
+      "bytes": 8688,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(223, 226, 229)",
+            "fenceBg": "rgb(248, 248, 248)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(51, 51, 51)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(51, 51, 51)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 983,
+            "contentClientWidth": 983
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(223, 226, 229)",
+            "fenceBg": "rgb(248, 248, 248)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(51, 51, 51)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(51, 51, 51)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 964,
+            "contentClientWidth": 964
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "\"Open Sans\", \"Clear Sans\", \"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(223, 226, 229)",
+            "fenceBg": "rgb(248, 248, 248)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(51, 51, 51)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(51, 51, 51)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 983,
+            "contentClientWidth": 983
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "night",
+      "cssFile": "night.css",
+      "sourceGroup": "typora-runtime-themes",
+      "bytes": 16973,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(54, 59, 64)",
+            "bodyColor": "rgb(184, 191, 198)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(184, 191, 198)",
+            "writeFont": "\"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(222, 222, 222)",
+            "h1Font": "\"Lucida Grande\", Corbel, sans-serif",
+            "pColor": "rgb(184, 191, 198)",
+            "blockquoteBorderLeft": "rgb(71, 77, 84)",
+            "fenceBg": "rgb(51, 51, 51)",
+            "sidebarBg": "rgb(46, 48, 51)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(184, 191, 198)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(54, 59, 64)",
+            "cmColor": "rgb(184, 191, 198)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(54, 59, 64)",
+            "bodyColor": "rgb(184, 191, 198)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(184, 191, 198)",
+            "writeFont": "\"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(222, 222, 222)",
+            "h1Font": "\"Lucida Grande\", Corbel, sans-serif",
+            "pColor": "rgb(184, 191, 198)",
+            "blockquoteBorderLeft": "rgb(71, 77, 84)",
+            "fenceBg": "rgb(51, 51, 51)",
+            "sidebarBg": "rgb(46, 48, 51)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(184, 191, 198)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(54, 59, 64)",
+            "cmColor": "rgb(184, 191, 198)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(54, 59, 64)",
+            "bodyColor": "rgb(184, 191, 198)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(184, 191, 198)",
+            "writeFont": "\"Helvetica Neue\", Helvetica, Arial, \"Segoe UI Emoji\", \"SF Pro\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(222, 222, 222)",
+            "h1Font": "\"Lucida Grande\", Corbel, sans-serif",
+            "pColor": "rgb(184, 191, 198)",
+            "blockquoteBorderLeft": "rgb(71, 77, 84)",
+            "fenceBg": "rgb(51, 51, 51)",
+            "sidebarBg": "rgb(46, 48, 51)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(184, 191, 198)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(54, 59, 64)",
+            "cmColor": "rgb(184, 191, 198)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "newsprint",
+      "cssFile": "newsprint.css",
+      "sourceGroup": "typora-runtime-themes",
+      "bytes": 11207,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(243, 242, 238)",
+            "bodyColor": "rgb(31, 9, 9)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(31, 9, 9)",
+            "writeFont": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(31, 9, 9)",
+            "h1Font": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "pColor": "rgb(31, 9, 9)",
+            "blockquoteBorderLeft": "rgb(186, 186, 186)",
+            "fenceBg": "rgb(218, 218, 218)",
+            "sidebarBg": "rgb(243, 242, 238)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(31, 9, 9)",
+            "cursorColor": "rgb(31, 9, 9)",
+            "cursorBorderLeftColor": "rgb(31, 9, 9)",
+            "cmBg": "rgb(243, 242, 238)",
+            "cmColor": "rgb(31, 9, 9)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(243, 242, 238)",
+            "bodyColor": "rgb(31, 9, 9)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(31, 9, 9)",
+            "writeFont": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(31, 9, 9)",
+            "h1Font": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "pColor": "rgb(31, 9, 9)",
+            "blockquoteBorderLeft": "rgb(186, 186, 186)",
+            "fenceBg": "rgb(218, 218, 218)",
+            "sidebarBg": "rgb(243, 242, 238)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(31, 9, 9)",
+            "cursorColor": "rgb(31, 9, 9)",
+            "cursorBorderLeftColor": "rgb(31, 9, 9)",
+            "cmBg": "rgb(243, 242, 238)",
+            "cmColor": "rgb(31, 9, 9)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(243, 242, 238)",
+            "bodyColor": "rgb(31, 9, 9)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(31, 9, 9)",
+            "writeFont": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(31, 9, 9)",
+            "h1Font": "\"PT Serif\", \"Times New Roman\", \"SF Pro\", Times, serif",
+            "pColor": "rgb(31, 9, 9)",
+            "blockquoteBorderLeft": "rgb(186, 186, 186)",
+            "fenceBg": "rgb(218, 218, 218)",
+            "sidebarBg": "rgb(243, 242, 238)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(31, 9, 9)",
+            "cursorColor": "rgb(31, 9, 9)",
+            "cursorBorderLeftColor": "rgb(31, 9, 9)",
+            "cmBg": "rgb(243, 242, 238)",
+            "cmColor": "rgb(31, 9, 9)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "pixyll",
+      "cssFile": "pixyll.css",
+      "sourceGroup": "typora-runtime-themes",
+      "bytes": 11095,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Merriweather, \"PT Serif\", Georgia, \"Times New Roman\", STSong, \"Segoe UI Emoji\", \"SF Pro\", serif",
+            "writeFontSize": "21px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Lato, \"Helvetica Neue\", Helvetica, sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(122, 122, 122)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Merriweather, \"PT Serif\", Georgia, \"Times New Roman\", STSong, \"Segoe UI Emoji\", \"SF Pro\", serif",
+            "writeFontSize": "21px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Lato, \"Helvetica Neue\", Helvetica, sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(122, 122, 122)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Merriweather, \"PT Serif\", Georgia, \"Times New Roman\", STSong, \"Segoe UI Emoji\", \"SF Pro\", serif",
+            "writeFontSize": "21px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Lato, \"Helvetica Neue\", Helvetica, sans-serif",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(122, 122, 122)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "whitey",
+      "cssFile": "whitey.css",
+      "sourceGroup": "typora-runtime-themes",
+      "bytes": 4949,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(254, 254, 254)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Vollkorn, Palatino, Times",
+            "writeFontSize": "19px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Vollkorn, Palatino, Times",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(221, 221, 221)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(254, 254, 254)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(254, 254, 254)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Vollkorn, Palatino, Times",
+            "writeFontSize": "19px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Vollkorn, Palatino, Times",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(221, 221, 221)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(254, 254, 254)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(254, 254, 254)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "Vollkorn, Palatino, Times",
+            "writeFontSize": "19px",
+            "h1Color": "rgb(51, 51, 51)",
+            "h1Font": "Vollkorn, Palatino, Times",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(221, 221, 221)",
+            "fenceBg": "rgba(0, 0, 0, 0)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(66, 139, 202)",
+            "cursorColor": "rgb(66, 139, 202)",
+            "cursorBorderLeftColor": "rgb(66, 139, 202)",
+            "cmBg": "rgb(254, 254, 254)",
+            "cmColor": "rgb(106, 106, 106)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "solarized-light",
+      "cssFile": "solarized.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 22788,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(253, 246, 227)",
+            "bodyColor": "rgb(88, 110, 117)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(88, 110, 117)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(7, 54, 66)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(88, 110, 117)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(238, 232, 213)",
+            "sidebarBg": "rgb(238, 232, 213)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(88, 110, 117)",
+            "cursorColor": "rgb(88, 110, 117)",
+            "cursorBorderLeftColor": "rgb(88, 110, 117)",
+            "cmBg": "rgb(253, 246, 227)",
+            "cmColor": "rgb(88, 110, 117)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(253, 246, 227)",
+            "bodyColor": "rgb(88, 110, 117)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(88, 110, 117)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(7, 54, 66)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(88, 110, 117)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(238, 232, 213)",
+            "sidebarBg": "rgb(238, 232, 213)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(88, 110, 117)",
+            "cursorColor": "rgb(88, 110, 117)",
+            "cursorBorderLeftColor": "rgb(88, 110, 117)",
+            "cmBg": "rgb(253, 246, 227)",
+            "cmColor": "rgb(88, 110, 117)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(253, 246, 227)",
+            "bodyColor": "rgb(88, 110, 117)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(88, 110, 117)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(7, 54, 66)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Mono\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(88, 110, 117)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(238, 232, 213)",
+            "sidebarBg": "rgb(238, 232, 213)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(88, 110, 117)",
+            "cursorColor": "rgb(88, 110, 117)",
+            "cursorBorderLeftColor": "rgb(88, 110, 117)",
+            "cmBg": "rgb(253, 246, 227)",
+            "cmColor": "rgb(88, 110, 117)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "solarized-dark",
+      "cssFile": "solarized-dark.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 22742,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 43, 54)",
+            "bodyColor": "rgb(131, 148, 150)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(131, 148, 150)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(238, 232, 213)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(131, 148, 150)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(7, 54, 66)",
+            "sidebarBg": "rgb(7, 54, 66)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(131, 148, 150)",
+            "cursorColor": "rgb(131, 148, 150)",
+            "cursorBorderLeftColor": "rgb(131, 148, 150)",
+            "cmBg": "rgb(0, 43, 54)",
+            "cmColor": "rgb(131, 148, 150)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 43, 54)",
+            "bodyColor": "rgb(131, 148, 150)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(131, 148, 150)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(238, 232, 213)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(131, 148, 150)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(7, 54, 66)",
+            "sidebarBg": "rgb(7, 54, 66)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(131, 148, 150)",
+            "cursorColor": "rgb(131, 148, 150)",
+            "cursorBorderLeftColor": "rgb(131, 148, 150)",
+            "cmBg": "rgb(0, 43, 54)",
+            "cmColor": "rgb(131, 148, 150)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 43, 54)",
+            "bodyColor": "rgb(131, 148, 150)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(131, 148, 150)",
+            "writeFont": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(238, 232, 213)",
+            "h1Font": "Consolas, Mononoki, \"Roboto Sans\", \"Liberation Mono\", monospace",
+            "pColor": "rgb(131, 148, 150)",
+            "blockquoteBorderLeft": "rgb(181, 137, 0)",
+            "fenceBg": "rgb(7, 54, 66)",
+            "sidebarBg": "rgb(7, 54, 66)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(131, 148, 150)",
+            "cursorColor": "rgb(131, 148, 150)",
+            "cursorBorderLeftColor": "rgb(131, 148, 150)",
+            "cmBg": "rgb(0, 43, 54)",
+            "cmColor": "rgb(131, 148, 150)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "dropbox",
+      "cssFile": "dropbox.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 5715,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(94, 103, 109)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(94, 103, 109)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(94, 103, 109)",
+            "h1Font": "\"Open Sans\", sans-serif",
+            "pColor": "rgb(94, 103, 109)",
+            "blockquoteBorderLeft": "rgba(0, 112, 224, 0.32)",
+            "fenceBg": "rgb(246, 249, 252)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(85, 85, 85)",
+            "cursorColor": "rgb(85, 85, 85)",
+            "cursorBorderLeftColor": "rgb(85, 85, 85)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(85, 85, 85)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(94, 103, 109)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(94, 103, 109)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(94, 103, 109)",
+            "h1Font": "\"Open Sans\", sans-serif",
+            "pColor": "rgb(94, 103, 109)",
+            "blockquoteBorderLeft": "rgba(0, 112, 224, 0.32)",
+            "fenceBg": "rgb(246, 249, 252)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(85, 85, 85)",
+            "cursorColor": "rgb(85, 85, 85)",
+            "cursorBorderLeftColor": "rgb(85, 85, 85)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(85, 85, 85)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(94, 103, 109)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(94, 103, 109)",
+            "writeFont": "\"Open Sans\", \"Clear Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(94, 103, 109)",
+            "h1Font": "\"Open Sans\", sans-serif",
+            "pColor": "rgb(94, 103, 109)",
+            "blockquoteBorderLeft": "rgba(0, 112, 224, 0.32)",
+            "fenceBg": "rgb(246, 249, 252)",
+            "sidebarBg": "rgb(250, 250, 250)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(85, 85, 85)",
+            "cursorColor": "rgb(85, 85, 85)",
+            "cursorBorderLeftColor": "rgb(85, 85, 85)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(85, 85, 85)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "han",
+      "cssFile": "han.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 13376,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "TimesNewRomanPS-ItalicMT, \"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(26, 188, 156)",
+            "fenceBg": "rgb(255, 255, 255)",
+            "sidebarBg": "rgb(245, 245, 245)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(17, 96, 152)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(110, 117, 122)",
+            "cmBg": "rgb(238, 238, 238)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "TimesNewRomanPS-ItalicMT, \"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(26, 188, 156)",
+            "fenceBg": "rgb(255, 255, 255)",
+            "sidebarBg": "rgb(245, 245, 245)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(17, 96, 152)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(110, 117, 122)",
+            "cmBg": "rgb(238, 238, 238)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(51, 51, 51)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(51, 51, 51)",
+            "writeFont": "\"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "TimesNewRomanPS-ItalicMT, \"PingFang SC\", \"Lantinghei SC\", \"Microsoft Yahei\", \"Hiragino Sans GB\", \"Microsoft Sans Serif\", \"WenQuanYi Micro Hei\", sans",
+            "pColor": "rgb(51, 51, 51)",
+            "blockquoteBorderLeft": "rgb(26, 188, 156)",
+            "fenceBg": "rgb(255, 255, 255)",
+            "sidebarBg": "rgb(245, 245, 245)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(17, 96, 152)",
+            "cursorColor": "rgb(51, 51, 51)",
+            "cursorBorderLeftColor": "rgb(110, 117, 122)",
+            "cmBg": "rgb(238, 238, 238)",
+            "cmColor": "rgb(51, 51, 51)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "barfi",
+      "cssFile": "barfi.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 6199,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(30, 30, 30)",
+            "bodyColor": "rgb(161, 161, 161)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(161, 161, 161)",
+            "writeFont": "Roboto, \"Open Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(217, 48, 37)",
+            "h1Font": "Helvetica, \"Open Sans\"",
+            "pColor": "rgb(161, 161, 161)",
+            "blockquoteBorderLeft": "rgb(36, 193, 224)",
+            "fenceBg": "rgb(28, 30, 31)",
+            "sidebarBg": "rgb(26, 26, 26)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(161, 161, 161)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(30, 30, 30)",
+            "cmColor": "rgb(161, 161, 161)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [
+            "https://fonts.googleapis.com/css?family=Open%20Sans"
+          ],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(30, 30, 30)",
+            "bodyColor": "rgb(161, 161, 161)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(161, 161, 161)",
+            "writeFont": "Roboto, \"Open Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(217, 48, 37)",
+            "h1Font": "Helvetica, \"Open Sans\"",
+            "pColor": "rgb(161, 161, 161)",
+            "blockquoteBorderLeft": "rgb(36, 193, 224)",
+            "fenceBg": "rgb(28, 30, 31)",
+            "sidebarBg": "rgb(26, 26, 26)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(161, 161, 161)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(30, 30, 30)",
+            "cmColor": "rgb(161, 161, 161)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [
+            "https://fonts.googleapis.com/css?family=Open%20Sans"
+          ],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(30, 30, 30)",
+            "bodyColor": "rgb(161, 161, 161)",
+            "writeBg": "rgba(0, 0, 0, 0)",
+            "writeColor": "rgb(161, 161, 161)",
+            "writeFont": "Roboto, \"Open Sans\", sans-serif",
+            "writeFontSize": "16px",
+            "h1Color": "rgb(217, 48, 37)",
+            "h1Font": "Helvetica, \"Open Sans\"",
+            "pColor": "rgb(161, 161, 161)",
+            "blockquoteBorderLeft": "rgb(36, 193, 224)",
+            "fenceBg": "rgb(28, 30, 31)",
+            "sidebarBg": "rgb(26, 26, 26)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(206, 188, 202)",
+            "cursorColor": "rgb(161, 161, 161)",
+            "cursorBorderLeftColor": "rgb(184, 191, 198)",
+            "cmBg": "rgb(30, 30, 30)",
+            "cmColor": "rgb(161, 161, 161)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [
+            "https://fonts.googleapis.com/css?family=Open%20Sans"
+          ],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "formal-light-pro",
+      "cssFile": "formal-light-pro.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 35584,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(0, 0, 0)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(0, 0, 0)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(0, 0, 0)",
+            "blockquoteBorderLeft": "rgb(112, 144, 200)",
+            "fenceBg": "rgb(245, 245, 245)",
+            "sidebarBg": "rgb(245, 245, 248)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(0, 0, 0)",
+            "cursorColor": "rgb(0, 0, 0)",
+            "cursorBorderLeftColor": "rgb(112, 144, 200)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(0, 0, 0)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(0, 0, 0)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(0, 0, 0)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(0, 0, 0)",
+            "blockquoteBorderLeft": "rgb(112, 144, 200)",
+            "fenceBg": "rgb(245, 245, 245)",
+            "sidebarBg": "rgb(245, 245, 248)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(0, 0, 0)",
+            "cursorColor": "rgb(0, 0, 0)",
+            "cursorBorderLeftColor": "rgb(112, 144, 200)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(0, 0, 0)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(255, 255, 255)",
+            "bodyColor": "rgb(0, 0, 0)",
+            "writeBg": "rgb(255, 255, 255)",
+            "writeColor": "rgb(0, 0, 0)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(0, 0, 0)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(0, 0, 0)",
+            "blockquoteBorderLeft": "rgb(112, 144, 200)",
+            "fenceBg": "rgb(245, 245, 245)",
+            "sidebarBg": "rgb(245, 245, 248)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(0, 0, 0)",
+            "cursorColor": "rgb(0, 0, 0)",
+            "cursorBorderLeftColor": "rgb(112, 144, 200)",
+            "cmBg": "rgb(255, 255, 255)",
+            "cmColor": "rgb(0, 0, 0)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    },
+    {
+      "theme": "formal-dark-pro",
+      "cssFile": "formal-dark-pro.css",
+      "sourceGroup": "staged-themes",
+      "bytes": 35407,
+      "status": "pass",
+      "checks": [
+        {
+          "dpr": 1,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 0, 0)",
+            "bodyColor": "rgb(255, 255, 255)",
+            "writeBg": "rgb(0, 0, 0)",
+            "writeColor": "rgb(255, 255, 255)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(255, 255, 255)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(255, 255, 255)",
+            "blockquoteBorderLeft": "rgb(160, 152, 216)",
+            "fenceBg": "rgb(14, 14, 14)",
+            "sidebarBg": "rgb(5, 5, 8)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(255, 255, 255)",
+            "cursorColor": "rgb(255, 255, 255)",
+            "cursorBorderLeftColor": "rgb(160, 152, 216)",
+            "cmBg": "rgb(0, 0, 0)",
+            "cmColor": "rgb(255, 255, 255)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 1.5,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 0, 0)",
+            "bodyColor": "rgb(255, 255, 255)",
+            "writeBg": "rgb(0, 0, 0)",
+            "writeColor": "rgb(255, 255, 255)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(255, 255, 255)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(255, 255, 255)",
+            "blockquoteBorderLeft": "rgb(160, 152, 216)",
+            "fenceBg": "rgb(14, 14, 14)",
+            "sidebarBg": "rgb(5, 5, 8)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(255, 255, 255)",
+            "cursorColor": "rgb(255, 255, 255)",
+            "cursorBorderLeftColor": "rgb(160, 152, 216)",
+            "cmBg": "rgb(0, 0, 0)",
+            "cmColor": "rgb(255, 255, 255)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        },
+        {
+          "dpr": 2,
+          "viewport": {
+            "width": 1200,
+            "height": 900
+          },
+          "httpStatus": 200,
+          "stylesheetLoaded": true,
+          "inlineRewrittenStyleCount": 0,
+          "styles": {
+            "bodyBg": "rgb(0, 0, 0)",
+            "bodyColor": "rgb(255, 255, 255)",
+            "writeBg": "rgb(0, 0, 0)",
+            "writeColor": "rgb(255, 255, 255)",
+            "writeFont": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "writeFontSize": "15px",
+            "h1Color": "rgb(255, 255, 255)",
+            "h1Font": "Optima, \"Songti SC\", SimSong, 宋体, \"Noto Serif CJK SC\", \"Source Han Serif SC\", serif",
+            "pColor": "rgb(255, 255, 255)",
+            "blockquoteBorderLeft": "rgb(160, 152, 216)",
+            "fenceBg": "rgb(14, 14, 14)",
+            "sidebarBg": "rgb(5, 5, 8)"
+          },
+          "sourceModeStyles": {
+            "headerColor": "rgb(255, 255, 255)",
+            "cursorColor": "rgb(255, 255, 255)",
+            "cursorBorderLeftColor": "rgb(160, 152, 216)",
+            "cmBg": "rgb(0, 0, 0)",
+            "cmColor": "rgb(255, 255, 255)"
+          },
+          "horizontalOverflow": {
+            "document": false,
+            "content": false,
+            "docScrollWidth": 1200,
+            "docClientWidth": 1200,
+            "contentScrollWidth": 930,
+            "contentClientWidth": 930
+          },
+          "blockedRemoteRequests": [],
+          "missingLocalAssets": [],
+          "pageErrors": [],
+          "issues": []
+        }
+      ]
+    }
+  ]
+}

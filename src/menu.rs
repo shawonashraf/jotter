@@ -3,6 +3,7 @@
 //! Menu events are dispatched strictly to the currently focused document window,
 //! and View/Themes checkmarks follow window focus via `WindowEvent::Focused(true)`.
 
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
@@ -52,6 +53,96 @@ pub struct MenuHandles {
     themes_submenu: Submenu<Wry>,
     theme_items: Mutex<Vec<(String, CheckMenuItem<Wry>)>>,
     recent_paths: Mutex<Vec<PathBuf>>,
+}
+
+/// Per-window menu registry so each document window owns an independent Win32
+/// `HMENU` (preventing closing one window from destroying another's menu bar)
+/// and dialog windows (`Preferences`, `About`, `export-render-*`) stay menu-free.
+#[derive(Default)]
+pub struct MenuRegistry {
+    windows: Mutex<HashMap<String, MenuHandles>>,
+    recent_paths: Mutex<Vec<PathBuf>>,
+}
+
+impl MenuRegistry {
+    pub fn insert(&self, label: String, handles: MenuHandles) {
+        if let Ok(paths) = handles.recent_paths.lock()
+            && let Ok(mut shared) = self.recent_paths.lock()
+        {
+            *shared = paths.clone();
+        }
+        if let Ok(mut map) = self.windows.lock() {
+            map.insert(label, handles);
+        }
+    }
+
+    pub fn remove(&self, label: &str) {
+        if let Ok(mut map) = self.windows.lock() {
+            map.remove(label);
+        }
+    }
+
+    pub fn sync_view_checks(&self, label: &str, flags: &WindowFlags) {
+        if let Ok(map) = self.windows.lock()
+            && let Some(handles) = map.get(label)
+        {
+            sync_view_checks(handles, flags);
+        }
+    }
+
+    pub fn sync_theme_checks(&self, active_theme: &str) {
+        if let Ok(map) = self.windows.lock() {
+            for handles in map.values() {
+                sync_theme_checks(handles, active_theme);
+            }
+        }
+    }
+
+    pub fn refresh_themes_menu(
+        &self,
+        app: &AppHandle,
+        themes: &[ThemeInfo],
+        active_theme: &str,
+    ) {
+        if let Ok(map) = self.windows.lock() {
+            for handles in map.values() {
+                let _ = refresh_themes_menu(app, handles, themes, active_theme);
+            }
+        }
+    }
+
+    pub fn refresh_recents_menu(&self, app: &AppHandle, recents: &[PathBuf]) {
+        if let Ok(mut shared) = self.recent_paths.lock() {
+            *shared = recents.to_vec();
+        }
+        if let Ok(map) = self.windows.lock() {
+            for handles in map.values() {
+                let _ = refresh_recents_menu(app, handles, recents);
+            }
+        }
+    }
+
+    pub fn recent_path(&self, index: usize) -> Option<PathBuf> {
+        self.recent_paths
+            .lock()
+            .ok()
+            .and_then(|paths| paths.get(index).cloned())
+    }
+}
+
+pub fn attach_window_menu(
+    app: &AppHandle,
+    window: &tauri::WebviewWindow,
+    state: &AppState,
+    flags: &WindowFlags,
+) -> tauri::Result<()> {
+    let (menu, handles) = build_menu(app, state)?;
+    sync_view_checks(&handles, flags);
+    window.set_menu(menu)?;
+    if let Some(registry) = app.try_state::<MenuRegistry>() {
+        registry.insert(window.label().to_string(), handles);
+    }
+    Ok(())
 }
 
 pub fn build_menu(app: &AppHandle, state: &AppState) -> tauri::Result<(Menu<Wry>, MenuHandles)> {
@@ -524,7 +615,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     }
 
     match id {
-        "file_new_window" => {
+        "file_new" | "file_new_window" => {
             let state = app.state::<AppState>();
             let label = match state.sessions.lock() {
                 Ok(sessions) => state.allocate_window_label(&sessions),
@@ -547,12 +638,12 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
         }
         "themes_refresh" => {
             let state = app.state::<AppState>();
-            if let Some(handles) = app.try_state::<MenuHandles>() {
+            if let Some(registry) = app.try_state::<MenuRegistry>() {
                 let themes = windows::list_theme_infos(state.inner()).unwrap_or_default();
                 let active = state
                     .active_theme_name()
                     .unwrap_or_else(|_| "jotter-light".to_string());
-                let _ = refresh_themes_menu(app, handles.inner(), &themes, &active);
+                registry.refresh_themes_menu(app, &themes, &active);
             }
             return;
         }
@@ -575,7 +666,6 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     };
 
     match id {
-        "file_new" => emit(app, &target, "menu:file:new", ()),
         "file_open" => emit(app, &target, "menu:file:open", ()),
         "file_open_folder" => emit(app, &target, "menu:file:open-folder", ()),
         "file_save" => emit(app, &target, "menu:file:save", ()),
@@ -717,8 +807,8 @@ fn toggle_flag(app: &AppHandle, target: &str, flag: &'static str) {
         };
         (session.flags, enabled)
     };
-    if let Some(handles) = app.try_state::<MenuHandles>() {
-        sync_view_checks(handles.inner(), &updated.0);
+    if let Some(registry) = app.try_state::<MenuRegistry>() {
+        registry.sync_view_checks(target, &updated.0);
     }
     emit(app, target, "window-flags-changed", updated.0);
     emit(
@@ -752,15 +842,9 @@ fn select_theme(app: &AppHandle, name: &str) {
 }
 
 fn open_recent_index(app: &AppHandle, index: usize) {
-    let path = {
-        let Some(handles) = app.try_state::<MenuHandles>() else {
-            return;
-        };
-        let Ok(paths) = handles.recent_paths.lock() else {
-            return;
-        };
-        paths.get(index).cloned()
-    };
+    let path = app
+        .try_state::<MenuRegistry>()
+        .and_then(|registry| registry.recent_path(index));
     let (Some(path), Some(target)) = (path, windows::focused_document_window(app)) else {
         return;
     };

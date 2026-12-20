@@ -36,6 +36,7 @@ import {
   connect,
   type ExportMenuPayload,
   report,
+  type ThemeManifest,
   type ViewTogglePayload,
   type WindowFlags,
 } from "./ipc";
@@ -542,6 +543,12 @@ async function start() {
       getMarkdown: () => (editor ? serializeDoc(editor.view.state.doc.toJSON() as PMNodeJson) : ""),
       setReadOnly: (on: boolean) => persistFlags({ readOnly: on }),
       setFlavor: (f: Partial<Flavor>) => setFlavor(f),
+      applyThemeManifest: async (manifest: ThemeManifest) => {
+        const id = await applyManifest(manifest);
+        setUi("theme", id);
+        refreshDiagrams();
+        return id;
+      },
       execCommand: (id: string) => editor?.execCommand(id) ?? false,
       getSelection: () => {
         if (!editor) return { from: 0, to: 0, head: 0, text: "" };
