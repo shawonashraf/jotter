@@ -144,6 +144,11 @@ fn standalone_export_inlines_local_css_imports_without_rewriting_theme_files() {
     let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
 
     assert!(output.html.contains("rgb(4, 5, 6)"));
+    assert!(
+        !output.html.contains("@import"),
+        "inlined stylesheet must not leave a dangling @import prefix: {}",
+        output.html
+    );
     assert!(output
         .report
         .transformations
@@ -154,6 +159,93 @@ fn standalone_export_inlines_local_css_imports_without_rewriting_theme_files() {
         original,
         "the theme file itself must never be rewritten"
     );
+}
+
+#[test]
+fn standalone_export_rejects_css_import_path_traversal() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let themes_dir = root.join("themes/sub");
+    fs::create_dir_all(&themes_dir).unwrap();
+    fs::write(
+        root.join("outside.css"),
+        "#write { color: rgb(255, 0, 123); }\n",
+    )
+    .unwrap();
+    let theme = theme(&themes_dir, "@import \"../../outside.css\";\n#write { color: black; }\n");
+    let document = Document::from_utf8("# Traversal\n");
+    let options = ExportOptions {
+        resource_mode: ResourceMode::Standalone,
+        base_dir: Some(themes_dir.clone()),
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
+
+    assert!(
+        !output.html.contains("rgb(255, 0, 123)"),
+        "CSS outside base_dir must not be inlined: {}",
+        output.html
+    );
+    assert!(
+        !output.html.contains("../../outside.css"),
+        "blocked traversal import must not leak into HTML: {}",
+        output.html
+    );
+    assert!(
+        output
+            .report
+            .blocked_resources
+            .iter()
+            .any(|entry| entry.contains("outside.css")),
+        "expected blocked traversal resource in report: {:?}",
+        output.report.blocked_resources
+    );
+}
+
+#[test]
+fn remote_image_is_blocked_without_base_dir() {
+    let document = Document::from_utf8("![remote](https://example.com/tracker.png)\n");
+    let options = ExportOptions::default();
+    assert!(options.base_dir.is_none());
+
+    let output = ExportService::export_html(&document, None, &options).unwrap();
+
+    assert!(
+        !output.html.contains("https://example.com/tracker.png"),
+        "remote image must be blocked even when base_dir is None: {}",
+        output.html
+    );
+    assert!(
+        output
+            .report
+            .blocked_resources
+            .iter()
+            .any(|url| url.contains("example.com/tracker.png")),
+        "expected blocked remote image in report: {:?}",
+        output.report.blocked_resources
+    );
+}
+
+#[test]
+fn literal_javascript_scheme_is_preserved_in_prose_and_code() {
+    let document = Document::from_utf8(
+        "Reject URIs starting with javascript:alert(1) in links.\n\n```rust\nlet u = \"javascript:alert(1)\";\n```\n",
+    );
+
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(
+        output.html.contains("starting with javascript:alert(1) in links"),
+        "literal prose text must not be mutated: {}",
+        output.html
+    );
+    assert!(
+        output.html.contains("javascript:alert(1)"),
+        "literal code block text must not be mutated: {}",
+        output.html
+    );
+    assert!(!output.html.contains("blocked:"));
 }
 
 #[test]

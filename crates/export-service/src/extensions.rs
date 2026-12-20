@@ -102,6 +102,7 @@ struct RenderState<'a> {
     headings: &'a [HeadingInfo],
     heading_index: usize,
     compatibility_dom: bool,
+    emit_heading_ids: bool,
     renderer: &'a dyn StaticSvgRenderer,
     report: &'a mut ExportReport,
     error: Option<ExportError>,
@@ -116,10 +117,12 @@ pub(crate) fn render_ast<'a>(
     report: &mut ExportReport,
 ) -> Result<String, ExportError> {
     let mut output = String::new();
+    let emit_heading_ids = compatibility_dom || has_toc(root);
     let state = RenderState {
         headings,
         heading_index: 0,
         compatibility_dom,
+        emit_heading_ids,
         renderer,
         report,
         error: None,
@@ -234,22 +237,23 @@ fn format_node<'a>(
             }
             Ok(ChildRendering::HTML)
         }
-        NodeValue::Heading(heading) if context.user.compatibility_dom => {
+        NodeValue::Heading(heading) if context.user.emit_heading_ids => {
             if entering {
                 context.cr()?;
                 let level = heading.level;
-                if let Some(info) = context.user.headings.get(context.user.heading_index) {
-                    write!(
-                        context,
-                        "<h{level} id=\"{}\" class=\"md-heading md-heading-{level}\">",
-                        escape_html(&info.slug)
-                    )?;
-                } else {
-                    write!(
-                        context,
-                        "<h{level} class=\"md-heading md-heading-{level}\">"
-                    )?;
+                let slug = context
+                    .user
+                    .headings
+                    .get(context.user.heading_index)
+                    .map(|info| info.slug.as_str());
+                write!(context, "<h{level}")?;
+                if let Some(slug) = slug {
+                    write!(context, " id=\"{}\"", escape_html(slug))?;
                 }
+                if context.user.compatibility_dom {
+                    write!(context, " class=\"md-heading md-heading-{level}\"")?;
+                }
+                context.write_str(">")?;
                 context.user.heading_index += 1;
             } else {
                 writeln!(context, "</h{}>", heading.level)?;
@@ -441,6 +445,11 @@ fn write_text_with_shortcodes(
         context.escape(&text[literal_start..])?;
     }
     Ok(())
+}
+
+fn has_toc<'a>(root: &'a AstNode<'a>) -> bool {
+    root.descendants()
+        .any(|node| matches!(node.data().value, NodeValue::Paragraph) && is_toc_paragraph(node))
 }
 
 fn is_toc_paragraph<'a>(paragraph: &'a AstNode<'a>) -> bool {

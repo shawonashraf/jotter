@@ -195,3 +195,65 @@ fn export_html_injects_sanitized_static_svgs_without_scripts() {
         output.report.transformations
     );
 }
+
+#[test]
+fn toc_emits_heading_ids_without_compatibility_dom() {
+    let document = Document::from_utf8("[toc]\n\n# Alpha\n\n## Beta\n");
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(output.html.contains("class=\"md-toc\""));
+    assert!(output.html.contains("href=\"#alpha\""));
+    assert!(output.html.contains("href=\"#beta\""));
+    assert!(
+        output.html.contains("<h1 id=\"alpha\">"),
+        "missing h1 anchor id for TOC link: {}",
+        output.html
+    );
+    assert!(
+        output.html.contains("<h2 id=\"beta\">"),
+        "missing h2 anchor id for TOC link: {}",
+        output.html
+    );
+    assert!(!output.html.contains("md-heading"));
+}
+
+#[test]
+fn export_html_strips_obfuscated_script_uris_in_svg() {
+    let document = Document::from_utf8("```mermaid\ngraph TD; A-->B;\n```\n");
+    let malicious_svg = concat!(
+        "<svg>",
+        "<a xlink:href=\"java&#x09;script:alert(1)\"><path d=\"M0 0\"/></a>",
+        "<a href=\"javascript&#58;alert(2)\">x</a>",
+        "</svg>",
+    );
+    let mut diagrams = HashMap::new();
+    diagrams.insert(
+        ("mermaid".to_string(), "graph TD; A-->B;".to_string()),
+        malicious_svg.to_string(),
+    );
+    let renderer = MapSvgRenderer {
+        math: HashMap::new(),
+        diagrams,
+    };
+
+    let output =
+        ExportService::export_html_with_renderer(&document, None, &ExportOptions::default(), &renderer)
+            .unwrap();
+
+    let lower = output.html.to_ascii_lowercase();
+    assert!(output.html.contains("<path d=\"M0 0\"/>"));
+    assert!(!lower.contains("xlink:href"), "leaked xlink:href: {}", output.html);
+    assert!(!lower.contains("href="), "leaked href=: {}", output.html);
+    assert!(!lower.contains("java&#x09;script"), "leaked obfuscated URI: {}", output.html);
+    assert!(!lower.contains("javascript"), "leaked javascript URI: {}", output.html);
+    assert!(!lower.contains("alert("), "leaked alert payload: {}", output.html);
+    assert!(
+        output
+            .report
+            .transformations
+            .iter()
+            .any(|entry| entry.contains("script URL")),
+        "expected script URL stripping recorded in report: {:?}",
+        output.report.transformations
+    );
+}

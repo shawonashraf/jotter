@@ -1,6 +1,6 @@
 use std::collections::HashSet;
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::{Component, Path, PathBuf};
 
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD;
@@ -80,13 +80,12 @@ fn process_quoted_imports(
     let mut index = 0;
 
     while let Some(found) = lower[index..].find("@import") {
-        let after_keyword = index + found + "@import".len();
-        out.push_str(&css[index..after_keyword]);
+        let stmt_start = index + found;
+        let after_keyword = stmt_start + "@import".len();
         let mut cursor = after_keyword;
         while cursor < css.len() && css.as_bytes()[cursor].is_ascii_whitespace() {
             cursor += 1;
         }
-        out.push_str(&css[after_keyword..cursor]);
 
         if cursor < css.len() && matches!(css.as_bytes()[cursor], b'\'' | b'"') {
             let delimiter = css.as_bytes()[cursor];
@@ -94,60 +93,141 @@ fn process_quoted_imports(
             if let Some(relative_end) = css[url_start..].find(delimiter as char) {
                 let url_end = url_start + relative_end;
                 let url = &css[url_start..url_end];
+                let mut stmt_end = url_end + 1;
+                while stmt_end < css.len() && css.as_bytes()[stmt_end].is_ascii_whitespace() {
+                    stmt_end += 1;
+                }
+                let has_simple_semi = css.as_bytes().get(stmt_end) == Some(&b';');
+                let consume_end = if has_simple_semi {
+                    stmt_end + 1
+                } else {
+                    url_end + 1
+                };
+
+                out.push_str(&css[index..stmt_start]);
+
                 if is_remote(url) {
-                    out.push(delimiter as char);
+                    out.push_str(&css[stmt_start..url_start]);
                     report.blocked_resources.push(url.to_string());
                     if options.allow_remote {
                         out.push_str(url);
                     }
                     out.push(delimiter as char);
-                } else if options.resource_mode == ResourceMode::Standalone && depth < 8 {
-                    let path_part = url.split(['?', '#']).next().unwrap_or(url);
-                    let path = base_dir.join(path_part);
-                    let canonical = fs::canonicalize(&path).unwrap_or(path.clone());
-                    if imports.contains(&canonical) {
-                        report
-                            .transformations
-                            .push(format!("skipped recursive CSS import {url}"));
-                        out.push(delimiter as char);
-                        out.push_str(url);
-                        out.push(delimiter as char);
-                    } else if let Ok(imported) = fs::read_to_string(&path) {
-                        imports.insert(canonical.clone());
-                        let imported_base = path.parent().unwrap_or(base_dir);
-                        out.push_str(&process_css_inner(
-                            &imported,
-                            imported_base,
-                            options,
-                            report,
-                            depth + 1,
-                            imports,
-                        ));
-                        imports.remove(&canonical);
-                        report
-                            .transformations
-                            .push(format!("inlined local CSS import {url}"));
-                    } else {
-                        report
-                            .transformations
-                            .push(format!("missing local CSS import {url}"));
-                        out.push(delimiter as char);
-                        out.push_str(url);
-                        out.push(delimiter as char);
-                    }
-                } else {
-                    out.push(delimiter as char);
-                    out.push_str(url);
-                    out.push(delimiter as char);
+                    index = url_end + 1;
+                    continue;
                 }
-                index = url_end + 1;
+
+                if options.resource_mode == ResourceMode::Standalone && depth < 8 {
+                    match contained_import_path(url, base_dir) {
+                        ImportPath::Blocked => {
+                            report.blocked_resources.push(url.to_string());
+                            report.transformations.push(format!(
+                                "blocked local CSS import outside base directory {url}"
+                            ));
+                            index = consume_end;
+                            continue;
+                        }
+                        ImportPath::Missing => {
+                            report
+                                .transformations
+                                .push(format!("missing local CSS import {url}"));
+                            out.push_str(&css[stmt_start..consume_end]);
+                            index = consume_end;
+                            continue;
+                        }
+                        ImportPath::Contained(canonical) if !has_simple_semi => {
+                            let _ = canonical;
+                            out.push_str(&css[stmt_start..consume_end]);
+                            index = consume_end;
+                            continue;
+                        }
+                        ImportPath::Contained(canonical) => {
+                            if imports.contains(&canonical) {
+                                report
+                                    .transformations
+                                    .push(format!("skipped recursive CSS import {url}"));
+                                out.push_str(&css[stmt_start..consume_end]);
+                            } else if let Ok(imported) = fs::read_to_string(&canonical) {
+                                imports.insert(canonical.clone());
+                                let imported_base = canonical.parent().unwrap_or(base_dir);
+                                out.push_str(&process_css_inner(
+                                    &imported,
+                                    imported_base,
+                                    options,
+                                    report,
+                                    depth + 1,
+                                    imports,
+                                ));
+                                imports.remove(&canonical);
+                                report
+                                    .transformations
+                                    .push(format!("inlined local CSS import {url}"));
+                            } else {
+                                report
+                                    .transformations
+                                    .push(format!("missing local CSS import {url}"));
+                                out.push_str(&css[stmt_start..consume_end]);
+                            }
+                            index = consume_end;
+                            continue;
+                        }
+                    }
+                }
+
+                out.push_str(&css[stmt_start..consume_end]);
+                index = consume_end;
                 continue;
             }
         }
+        out.push_str(&css[index..cursor]);
         index = cursor;
     }
     out.push_str(&css[index..]);
     out
+}
+
+enum ImportPath {
+    Contained(PathBuf),
+    Blocked,
+    Missing,
+}
+
+fn contained_import_path(url: &str, base_dir: &Path) -> ImportPath {
+    let path_part = url.split(['?', '#']).next().unwrap_or(url);
+    if path_part.is_empty() {
+        return ImportPath::Missing;
+    }
+    let rel = Path::new(path_part);
+    if path_part.starts_with(['/', '\\'])
+        || rel.is_absolute()
+        || rel
+            .components()
+            .any(|component| matches!(component, Component::Prefix(_) | Component::RootDir))
+    {
+        return ImportPath::Blocked;
+    }
+
+    let joined = base_dir.join(rel);
+    let canonical = match fs::canonicalize(&joined) {
+        Ok(canonical) => canonical,
+        Err(_) => {
+            return if rel
+                .components()
+                .any(|component| matches!(component, Component::ParentDir))
+            {
+                ImportPath::Blocked
+            } else {
+                ImportPath::Missing
+            };
+        }
+    };
+    let Ok(base_canonical) = fs::canonicalize(base_dir) else {
+        return ImportPath::Blocked;
+    };
+    if !canonical.starts_with(&base_canonical) {
+        return ImportPath::Blocked;
+    }
+    ImportPath::Contained(canonical)
 }
 
 fn process_url(
@@ -194,16 +274,13 @@ pub(crate) fn process_html(
     options: &ExportOptions,
     report: &mut ExportReport,
 ) -> String {
-    let Some(base_dir) = options.base_dir.clone() else {
-        return html.to_string();
-    };
-
-    map_tags(html, |tag| process_image_tag(tag, &base_dir, options, report))
+    let base_dir = options.base_dir.as_deref();
+    map_tags(html, |tag| process_image_tag(tag, base_dir, options, report))
 }
 
 fn process_image_tag(
     tag: &mut Tag,
-    base_dir: &Path,
+    base_dir: Option<&Path>,
     options: &ExportOptions,
     report: &mut ExportReport,
 ) {
@@ -228,7 +305,9 @@ fn process_image_tag(
             if !options.allow_remote {
                 remove_src = true;
             }
-        } else if options.resource_mode == ResourceMode::Standalone {
+        } else if options.resource_mode == ResourceMode::Standalone
+            && let Some(base_dir) = base_dir
+        {
             match local_data_uri(&url, base_dir) {
                 Some((data_uri, path)) => {
                     report
