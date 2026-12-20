@@ -152,6 +152,145 @@ describe("Typora 1 single-pane chrome", () => {
     expect(document.querySelectorAll("#sidebar-files-menu .ty-side-sort-btn")).toHaveLength(2);
   });
 
+  it("supports_right_click_context_menu_for_file_creation_rename_and_deletion", async () => {
+    const backend = createMemoryBackend("# Hello\n");
+    backend.files = {
+      root: "/notes",
+      truncated: false,
+      entries: [
+        { name: "alpha.md", path: "/notes/alpha.md", relativePath: "alpha.md", isDir: false, depth: 0 },
+      ],
+    };
+    await backend.openPath("/notes/alpha.md", true);
+
+    const onOpenFile = vi.fn();
+    const onDocumentSync = vi.fn();
+    const createFileSpy = vi.spyOn(backend, "createFile");
+    const renameSpy = vi.spyOn(backend, "renameEntry");
+    const deleteSpy = vi.spyOn(backend, "deleteEntry");
+
+    const search = new Search(() => ({
+      find: () => ({ count: 0, current: -1 }),
+      step: () => ({ count: 0, current: -1 }),
+      replace: () => ({ count: 0, current: -1 }),
+      replaceAll: () => 0,
+      status: () => ({ count: 0, current: -1 }),
+      selectedText: () => "",
+      focus: () => {},
+      undo: () => {},
+    }));
+
+    setUi({ sidebar: true, sidebarTab: "files", path: "/notes/alpha.md" });
+    const root = document.createElement("div");
+    document.body.append(root);
+
+    dispose = render(
+      () => (
+        <App
+          backend={backend}
+          onOutlineClick={vi.fn()}
+          onOpenFile={onOpenFile}
+          onOpenMatch={vi.fn()}
+          onDocumentSync={onDocumentSync}
+          selectedText={() => ""}
+          onToggleSidebar={vi.fn()}
+          onToggleSource={vi.fn()}
+          mountEditor={vi.fn()}
+          mountSource={vi.fn()}
+          search={search}
+          onInsertTable={vi.fn()}
+        />
+      ),
+      root,
+    );
+
+    const flush = async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    };
+    await flush();
+
+    // Right-clicking root node shows New File & New Folder, without Rename/Delete.
+    const rootRow = document.querySelector<HTMLElement>('.file-node-root[data-path="/notes"]')!;
+    rootRow.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 50, clientY: 80 }));
+    const ctxMenu = document.querySelector("#file-library-context-menu");
+    expect(ctxMenu).not.toBeNull();
+    expect(document.querySelector("#typora-sidebar")?.contains(ctxMenu)).toBe(false);
+    expect(ctxMenu!.querySelector("#ctx-new-file")).not.toBeNull();
+    expect(ctxMenu!.querySelector("#ctx-new-folder")).not.toBeNull();
+    expect(ctxMenu!.querySelector("#ctx-rename")).toBeNull();
+    expect(ctxMenu!.querySelector("#ctx-delete")).toBeNull();
+
+    // New File creates a file and opens it.
+    ctxMenu!.querySelector<HTMLButtonElement>("#ctx-new-file")!.click();
+    const createInput = document.querySelector<HTMLInputElement>(".ty-inline-create-row .file-tree-rename-input")!;
+    expect(createInput).not.toBeNull();
+    createInput.value = "beta";
+    createInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(createFileSpy).toHaveBeenCalledWith("/notes", "beta");
+    expect(onOpenFile).toHaveBeenCalledWith("/notes/beta.md");
+
+    // Right-clicking a file shows Rename and Delete.
+    const alphaRow = document.querySelector<HTMLElement>('.file-tree-node[data-path="/notes/alpha.md"]')!;
+    alphaRow.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 50, clientY: 120 }));
+    const fileCtx = document.querySelector("#file-library-context-menu")!;
+    expect(fileCtx.querySelector("#ctx-rename")).not.toBeNull();
+    expect(fileCtx.querySelector("#ctx-delete")).not.toBeNull();
+
+    // Rename commits via Enter and syncs active document path.
+    fileCtx.querySelector<HTMLButtonElement>("#ctx-rename")!.click();
+    const renameInput = document.querySelector<HTMLInputElement>('.file-tree-node[data-path="/notes/alpha.md"] .file-tree-rename-input')!;
+    expect(renameInput).not.toBeNull();
+    renameInput.value = "alpha-renamed.md";
+    renameInput.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    await flush();
+    expect(renameSpy).toHaveBeenCalledWith("/notes/alpha.md", "alpha-renamed.md");
+    expect(onDocumentSync).toHaveBeenCalledWith(expect.objectContaining({ path: "/notes/alpha-renamed.md" }));
+
+    // Delete prompts confirmation dialog, then deletes and resets open document.
+    const renamedRow = document.querySelector<HTMLElement>('.file-tree-node[data-path="/notes/alpha-renamed.md"]')!;
+    renamedRow.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 50, clientY: 120 }));
+    document.querySelector<HTMLButtonElement>("#ctx-delete")!.click();
+    expect(document.querySelector("#delete-confirm-dialog")).not.toBeNull();
+    document.querySelector<HTMLButtonElement>("#delete-confirm-btn")!.click();
+    await flush();
+    expect(deleteSpy).toHaveBeenCalledWith("/notes/alpha-renamed.md");
+    expect(onDocumentSync).toHaveBeenCalledWith(expect.objectContaining({ path: null, source: "" }));
+  });
+
+  it("handles_in_place_new_document_for_clean_and_dirty_windows_without_closing", async () => {
+    const backend = createMemoryBackend("draft");
+    const confirmClose = vi.spyOn(backend, "confirmClose");
+    const onNew = vi.fn(async () => {
+      setUi({ dirty: false, path: null });
+    });
+    const handlers = createCloseHandlers(
+      backend,
+      async () => {
+        setUi("dirty", false);
+      },
+      () => ui.dirty,
+    );
+
+    // Clean window: runs immediately with no prompt.
+    setUi({ dirty: false, path: "/notes/a.md" });
+    handlers.requestNewDocument(onNew);
+    await Promise.resolve();
+    expect(onNew).toHaveBeenCalledTimes(1);
+    expect(ui.closeDialog).toBe(false);
+
+    // Dirty window: opens confirmation dialog; Don't Save resets without closing window.
+    setUi({ dirty: true, path: "/notes/a.md" });
+    handlers.requestNewDocument(onNew);
+    expect(ui.closeDialog).toBe(true);
+    await handlers.handleDiscard();
+    expect(onNew).toHaveBeenCalledTimes(2);
+    expect(confirmClose).not.toHaveBeenCalled();
+    expect(ui.closeDialog).toBe(false);
+  });
+
   it("handles close-requested Save, Don't Save, Cancel, Escape, and failed save flows", async () => {
     const backend = createMemoryBackend("draft");
     const confirmClose = vi.spyOn(backend, "confirmClose");

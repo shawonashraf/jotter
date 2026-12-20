@@ -474,6 +474,74 @@ body.ty-resizing-sidebar #md-searchpanel {
   opacity: 0.55;
 }
 
+.file-tree-rename-input {
+  width: 100%;
+  min-width: 0;
+  padding: 1px 4px;
+  border: 1px solid var(--primary-color);
+  border-radius: 2px;
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-size: 12.5px;
+  line-height: 18px;
+  outline: none;
+}
+
+.ty-sidebar-error {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin: 0 10px 6px;
+  padding: 5px 8px;
+  border-radius: 3px;
+  background: rgba(207, 34, 46, 0.16);
+  border: 1px solid rgba(207, 34, 46, 0.4);
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.ty-sidebar-error-close {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  padding: 0 2px;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ty-file-context-menu {
+  min-width: 164px;
+  padding: 4px 0;
+  z-index: 40;
+}
+
+.ty-context-menu-btn {
+  display: block;
+  width: 100%;
+  padding: 5px 14px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+
+.ty-context-menu-btn:hover {
+  background: var(--item-hover-bg-color);
+  color: var(--item-hover-text-color, inherit);
+}
+
+.ty-context-menu-danger {
+  color: #cf222e;
+}
+
+.ty-context-menu-danger:hover {
+  color: #cf222e;
+}
+
 .sidebar-footer {
   flex: 0 0 auto;
   position: relative;
@@ -1148,6 +1216,12 @@ sup.md-footnote a { color: inherit; text-decoration: inherit; }
 .btn-primary {
   background: var(--primary-color);
   border-color: var(--primary-color);
+  color: #fff;
+}
+
+.btn-danger {
+  background: #cf222e;
+  border-color: #cf222e;
   color: #fff;
 }
 

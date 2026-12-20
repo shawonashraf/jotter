@@ -447,3 +447,70 @@ fn walk_tree_skips_uncanonicalizable_and_escaped_symlink_entries() {
 
     assert_eq!(names, vec!["ok.md"]);
 }
+
+#[test]
+fn create_rename_and_delete_file_and_folder_enforce_scope_and_safety() {
+    let temp = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let mut svc = service(root);
+
+    // Create file auto-appends `.md` when no extension is provided and refuses duplicates.
+    let created = svc.create_file(root, "draft").unwrap();
+    assert_eq!(created.file_name().unwrap(), "draft.md");
+    assert!(created.is_file());
+    assert!(matches!(
+        svc.create_file(root, "draft.md"),
+        Err(FileError::AlreadyExists { .. })
+    ));
+
+    // Reject traversal, hidden, sensitive, and out-of-root creations.
+    assert!(matches!(
+        svc.create_file(root, "../escape.md"),
+        Err(FileError::InvalidPath { .. })
+    ));
+    assert!(matches!(
+        svc.create_file(root, ".hidden.md"),
+        Err(FileError::InvalidPath { .. })
+    ));
+    assert!(matches!(
+        svc.create_file(root, "id_rsa"),
+        Err(FileError::SensitivePath { .. })
+    ));
+    assert!(matches!(
+        svc.create_file(outside.path(), "nope.md"),
+        Err(FileError::OutsideAllowedRoots { .. })
+    ));
+
+    // Create folder, create nested file, rename file, and delete both.
+    let folder = svc.create_dir(root, "chapter-1").unwrap();
+    assert!(folder.is_dir());
+    let nested = svc.create_file(&folder, "intro.md").unwrap();
+    assert!(nested.is_file());
+
+    let renamed = svc.rename_path(&nested, "overview.md").unwrap();
+    assert_eq!(renamed.file_name().unwrap(), "overview.md");
+    assert!(!nested.exists());
+    assert!(renamed.is_file());
+
+    // Refuses renaming or deleting the allowed root itself.
+    assert!(matches!(
+        svc.rename_path(root, "renamed-root"),
+        Err(FileError::InvalidPath { .. })
+    ));
+    assert!(matches!(
+        svc.delete_path(root),
+        Err(FileError::InvalidPath { .. })
+    ));
+
+    // Refuses overwriting an existing file on rename.
+    assert!(matches!(
+        svc.rename_path(&created, "chapter-1"),
+        Err(FileError::AlreadyExists { .. })
+    ));
+
+    svc.delete_path(&created).unwrap();
+    assert!(!created.exists());
+    svc.delete_path(&folder).unwrap();
+    assert!(!folder.exists());
+}

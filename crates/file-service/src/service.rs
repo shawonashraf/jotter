@@ -279,6 +279,101 @@ impl FileService {
         Ok(stamp)
     }
 
+    /// Create a new empty Markdown file inside `parent_dir` (refusing overwrites,
+    /// traversal, sensitive names, or paths outside allowed roots).
+    pub fn create_file(&mut self, parent_dir: &Path, raw_name: &str) -> Result<PathBuf, FileError> {
+        let file_name = normalize_new_file_name(raw_name)?;
+        let canonical_parent = self.resolve_existing_dir(parent_dir)?;
+        let target = self.resolve_write(&canonical_parent.join(&file_name))?;
+        if self.fs.metadata(&target).is_ok() {
+            return Err(FileError::AlreadyExists { path: target });
+        }
+        self.write_atomic(&target, b"")?;
+        let canonical = self
+            .fs
+            .canonicalize(&target)
+            .unwrap_or_else(|_| target.clone());
+        Ok(canonical)
+    }
+
+    /// Create a new subdirectory inside `parent_dir` (refusing existing entries,
+    /// traversal, sensitive names, or paths outside allowed roots).
+    pub fn create_dir(&mut self, parent_dir: &Path, raw_name: &str) -> Result<PathBuf, FileError> {
+        let dir_name = validate_single_entry_name(raw_name)?;
+        let canonical_parent = self.resolve_existing_dir(parent_dir)?;
+        let target = self.resolve_write(&canonical_parent.join(&dir_name))?;
+        if self.fs.metadata(&target).is_ok() {
+            return Err(FileError::AlreadyExists { path: target });
+        }
+        self.fs
+            .create_dir_all(&target)
+            .map_err(|source| io_error(&target, source))?;
+        let canonical = self
+            .fs
+            .canonicalize(&target)
+            .unwrap_or_else(|_| target.clone());
+        Ok(canonical)
+    }
+
+    /// Rename an existing file or folder within its parent directory.
+    /// Refuses renaming allowed root directories, overwriting another entry,
+    /// path traversal, or sensitive names.
+    pub fn rename_path(&mut self, from: &Path, new_name: &str) -> Result<PathBuf, FileError> {
+        let valid_name = validate_single_entry_name(new_name)?;
+        let canonical_from = self.resolve_existing(from)?;
+        if self.is_allowed_root(&canonical_from) {
+            return Err(FileError::InvalidPath {
+                path: canonical_from,
+            });
+        }
+        let parent = canonical_from
+            .parent()
+            .ok_or_else(|| FileError::InvalidPath {
+                path: canonical_from.clone(),
+            })?;
+        let target = self.resolve_write(&parent.join(&valid_name))?;
+        if target == canonical_from {
+            return Ok(canonical_from);
+        }
+        let case_only_same = cfg!(windows)
+            && canonical_from
+                .to_string_lossy()
+                .eq_ignore_ascii_case(&target.to_string_lossy());
+        if !case_only_same && self.fs.metadata(&target).is_ok() {
+            return Err(FileError::AlreadyExists { path: target });
+        }
+        self.fs
+            .rename(&canonical_from, &target)
+            .map_err(|source| io_error(&target, source))?;
+        let canonical_to = self
+            .fs
+            .canonicalize(&target)
+            .unwrap_or_else(|_| target.clone());
+        Ok(canonical_to)
+    }
+
+    /// Delete an existing file or folder inside the allowed roots.
+    /// Refuses deleting any allowed root directory or sensitive path.
+    pub fn delete_path(&mut self, path: &Path) -> Result<(), FileError> {
+        let canonical = self.resolve_existing(path)?;
+        if self.is_allowed_root(&canonical) {
+            return Err(FileError::InvalidPath { path: canonical });
+        }
+        let metadata = self
+            .fs
+            .metadata(&canonical)
+            .map_err(|source| io_error(&canonical, source))?;
+        if metadata.is_dir {
+            self.fs
+                .remove_dir_all(&canonical)
+                .map_err(|source| io_error(&canonical, source))
+        } else {
+            self.fs
+                .remove(&canonical)
+                .map_err(|source| io_error(&canonical, source))
+        }
+    }
+
     pub fn check_external(
         &self,
         path: &Path,
@@ -447,6 +542,31 @@ impl FileService {
         Ok(target)
     }
 
+    fn resolve_existing_dir(&self, path: &Path) -> Result<PathBuf, FileError> {
+        let canonical = self.resolve_existing(path)?;
+        if !self
+            .fs
+            .metadata(&canonical)
+            .map_err(|source| io_error(&canonical, source))?
+            .is_dir
+        {
+            return Err(FileError::InvalidPath { path: canonical });
+        }
+        Ok(canonical)
+    }
+
+    fn is_allowed_root(&self, canonical: &Path) -> bool {
+        self.roots.iter().any(|root| {
+            if cfg!(windows) {
+                canonical
+                    .to_string_lossy()
+                    .eq_ignore_ascii_case(&root.to_string_lossy())
+            } else {
+                canonical == root
+            }
+        })
+    }
+
     fn ensure_allowed(&self, path: &Path) -> Result<(), FileError> {
         if self
             .roots
@@ -469,6 +589,36 @@ impl FileService {
         } else {
             Ok(())
         }
+    }
+}
+
+fn validate_single_entry_name(raw: &str) -> Result<String, FileError> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty()
+        || trimmed == "."
+        || trimmed == ".."
+        || trimmed.starts_with('.')
+        || trimmed.contains(['/', '\\', '\0'])
+        || trimmed.contains(':')
+    {
+        return Err(FileError::InvalidPath {
+            path: PathBuf::from(raw),
+        });
+    }
+    if is_sensitive(Path::new(trimmed)) {
+        return Err(FileError::SensitivePath {
+            path: PathBuf::from(trimmed),
+        });
+    }
+    Ok(trimmed.to_string())
+}
+
+fn normalize_new_file_name(raw: &str) -> Result<String, FileError> {
+    let valid = validate_single_entry_name(raw)?;
+    if Path::new(&valid).extension().is_none() {
+        Ok(format!("{valid}.md"))
+    } else {
+        Ok(valid)
     }
 }
 

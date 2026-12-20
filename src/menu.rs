@@ -622,13 +622,33 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     }
 
     match id {
-        "file_new" | "file_new_window" => {
+        "file_new_window" => {
             let state = app.state::<AppState>();
+            let focused = windows::focused_document_window(app);
             let label = match state.sessions.lock() {
-                Ok(sessions) => state.allocate_window_label(&sessions),
+                Ok(mut sessions) => {
+                    let inherited_workspace = focused
+                        .as_deref()
+                        .and_then(|f| sessions.get(f))
+                        .and_then(|s| s.workspace_root.clone());
+                    let show_status_bar = state
+                        .settings
+                        .lock()
+                        .map(|s| s.show_status_bar)
+                        .unwrap_or(true);
+                    let label = state.allocate_window_label(&sessions);
+                    let mut session = crate::state::WindowSession::new(&label, show_status_bar);
+                    session.workspace_root = inherited_workspace;
+                    sessions.insert(label.clone(), session);
+                    label
+                }
                 Err(_) => return,
             };
-            let _ = windows::create_document_window(app, &label);
+            if windows::create_document_window(app, &label).is_err()
+                && let Ok(mut sessions) = state.sessions.lock()
+            {
+                sessions.remove(&label);
+            }
             return;
         }
         "file_preferences" => {
@@ -681,6 +701,7 @@ pub fn handle_menu_event(app: &AppHandle, id: &str) {
     };
 
     match id {
+        "file_new" => emit(app, &target, "menu:file:new", ()),
         "file_open" => emit(app, &target, "menu:file:open", ()),
         "file_open_folder" => emit(app, &target, "menu:file:open-folder", ()),
         "file_save" => emit(app, &target, "menu:file:save", ()),

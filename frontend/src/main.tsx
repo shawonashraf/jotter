@@ -417,15 +417,20 @@ async function start() {
   );
   backend.onCloseRequested(() => closeHandlers.onCloseRequested());
 
+  const resetToNewDocument = async () => {
+    const flush = source?.active ? source.flush() : editor?.sync?.flush() ?? Promise.resolve();
+    await flush;
+    const nextDoc = await backend.newDocument();
+    applyOpenedDocument(nextDoc);
+  };
+
+  const triggerNewDocument = () => {
+    closeHandlers.requestNewDocument(resetToNewDocument);
+  };
+
   backend.onMenuEvent((event, payload) => {
     if (event === "menu:file:new") {
-      void backend
-        .replaceSource("")
-        .then((res) => {
-          editor?.loadDoc("", res.version);
-          if (source?.active) void source.reload().catch(report);
-          setUi({ path: null, dirty: false, docSeq: ui.docSeq + 1 });
-        }, report);
+      triggerNewDocument();
     } else if (event === "menu:file:open") {
       void backend
         .openFileDialog()
@@ -485,7 +490,10 @@ async function start() {
   // Global keyboard shortcuts matching Typora 1 & `src/menu.rs` (works in browser and Tauri).
   window.addEventListener("keydown", (e) => {
     const mod = e.ctrlKey || e.metaKey;
-    if (mod && e.key === "/") {
+    if (mod && !e.shiftKey && e.key.toLowerCase() === "n") {
+      e.preventDefault();
+      triggerNewDocument();
+    } else if (mod && e.key === "/") {
       e.preventDefault();
       persistFlags({ sourceMode: !currentFlags.sourceMode });
     } else if (mod && !e.shiftKey && e.key.toLowerCase() === "f") {
@@ -543,6 +551,7 @@ async function start() {
               }
             }, report);
         }}
+        onDocumentSync={(doc) => applyOpenedDocument(doc)}
         selectedText={() => {
           if (source?.active) return source.codeMirror?.getSelection() ?? "";
           if (!editor) return "";

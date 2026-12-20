@@ -25,6 +25,9 @@ pub enum FileError {
     #[error("malformed UTF-8 in {path}")]
     MalformedUtf8 { path: PathBuf },
 
+    #[error("file already exists: {path}")]
+    AlreadyExists { path: PathBuf },
+
     #[error("invalid path: {path}")]
     InvalidPath { path: PathBuf },
 

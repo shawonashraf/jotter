@@ -18,6 +18,13 @@ pub trait FileSystem: Send + Sync {
     fn sync(&self, path: &Path) -> io::Result<()>;
     fn rename(&self, from: &Path, to: &Path) -> io::Result<()>;
     fn remove(&self, path: &Path) -> io::Result<()>;
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        let _ = path;
+        Err(io::Error::new(
+            io::ErrorKind::Unsupported,
+            "remove_dir_all not supported",
+        ))
+    }
     fn metadata(&self, path: &Path) -> io::Result<FileMetadata>;
     fn canonicalize(&self, path: &Path) -> io::Result<PathBuf>;
     fn create_dir_all(&self, path: &Path) -> io::Result<()>;
@@ -48,6 +55,10 @@ impl FileSystem for RealFileSystem {
 
     fn remove(&self, path: &Path) -> io::Result<()> {
         fs::remove_file(path)
+    }
+
+    fn remove_dir_all(&self, path: &Path) -> io::Result<()> {
+        fs::remove_dir_all(path)
     }
 
     fn metadata(&self, path: &Path) -> io::Result<FileMetadata> {

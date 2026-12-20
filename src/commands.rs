@@ -20,7 +20,7 @@ use crate::menu::MenuRegistry;
 use crate::settings::Settings;
 use crate::state::{
     AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession, absolute_path,
-    canonicalize_clean, lock,
+    canonicalize_clean, lock, path_starts_with,
 };
 use crate::windows::{self, ThemeManifest};
 
@@ -92,6 +92,129 @@ pub struct ExportResponse {
     pub transformations: Vec<String>,
     pub blocked_resources: Vec<String>,
     pub ignored_yaml_settings: Vec<String>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RenameOutcome {
+    pub old_path: String,
+    pub new_path: String,
+    pub current_document: Option<DocumentSnapshot>,
+}
+
+#[derive(Debug, Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeleteOutcome {
+    pub deleted_path: String,
+    pub reset_current: bool,
+    pub current_document: Option<DocumentSnapshot>,
+}
+
+/// Reset a document window session in place to a clean empty Untitled document,
+/// preserving its `workspace_root` and UI `flags`.
+pub fn reset_session_to_new_document(session: &mut WindowSession) {
+    session.path = None;
+    session.stamp = None;
+    session.document = jotter_document_core::Document::from_utf8("");
+}
+
+/// Update open window sessions whose open file equals `old_path` or lives under
+/// a renamed directory `old_path`. Returns labels of affected sessions.
+pub fn sync_sessions_after_rename(
+    sessions: &mut std::collections::HashMap<String, WindowSession>,
+    old_path: &Path,
+    new_path: &Path,
+) -> Vec<String> {
+    let mut affected = Vec::new();
+    for (label, session) in sessions.iter_mut() {
+        let Some(current) = session.path.clone() else {
+            continue;
+        };
+        let canonical_current = canonicalize_clean(&current).unwrap_or(current);
+        if paths_equal(&canonical_current, old_path) {
+            session.path = Some(new_path.to_path_buf());
+            affected.push(label.clone());
+        } else if path_starts_with(&canonical_current, old_path)
+            && let Ok(rel) = strip_prefix_case_aware(&canonical_current, old_path)
+        {
+            session.path = Some(new_path.join(rel));
+            affected.push(label.clone());
+        }
+    }
+    affected
+}
+
+/// Update open window sessions whose open file equals `deleted_path` or lived
+/// under a deleted directory `deleted_path`. Resets the calling window to a
+/// clean Untitled document and detaches paths in any other affected windows.
+pub fn sync_sessions_after_delete(
+    sessions: &mut std::collections::HashMap<String, WindowSession>,
+    deleted_path: &Path,
+    caller_label: &str,
+) -> (Vec<String>, bool) {
+    let mut affected = Vec::new();
+    let mut reset_current = false;
+    for (label, session) in sessions.iter_mut() {
+        let Some(current) = session.path.clone() else {
+            continue;
+        };
+        let canonical_current = canonicalize_clean(&current).unwrap_or(current);
+        if paths_equal(&canonical_current, deleted_path)
+            || path_starts_with(&canonical_current, deleted_path)
+        {
+            if label == caller_label {
+                reset_session_to_new_document(session);
+                reset_current = true;
+            } else {
+                session.path = None;
+                session.stamp = None;
+            }
+            affected.push(label.clone());
+        }
+    }
+    (affected, reset_current)
+}
+
+fn paths_equal(a: &Path, b: &Path) -> bool {
+    if cfg!(windows) {
+        a.to_string_lossy().eq_ignore_ascii_case(&b.to_string_lossy())
+    } else {
+        a == b
+    }
+}
+
+fn strip_prefix_case_aware(path: &Path, prefix: &Path) -> Result<PathBuf, ()> {
+    if let Ok(rel) = path.strip_prefix(prefix) {
+        return Ok(rel.to_path_buf());
+    }
+    if cfg!(windows) {
+        let p_str = path.to_string_lossy();
+        let pre_str = prefix.to_string_lossy();
+        let pre_trimmed = pre_str.trim_end_matches(['\\', '/']);
+        if p_str.len() > pre_trimmed.len()
+            && p_str[..pre_trimmed.len()].eq_ignore_ascii_case(pre_trimmed)
+        {
+            let rest = p_str[pre_trimmed.len()..].trim_start_matches(['\\', '/']);
+            return Ok(PathBuf::from(rest));
+        }
+    }
+    Err(())
+}
+
+fn window_workspace_root(state: &AppState, label: &str) -> Result<PathBuf, String> {
+    let session_root = lock(&state.sessions)?
+        .get(label)
+        .and_then(|session| session.workspace_root.clone());
+    let root = match session_root {
+        Some(root) => Some(root),
+        None => lock(&state.settings)?
+            .workspace_root
+            .as_ref()
+            .map(PathBuf::from)
+            .filter(|path| path.is_dir()),
+    };
+    let root = root.ok_or_else(|| "no folder is currently opened".to_string())?;
+    canonicalize_clean(&root).map_err(|error| error.to_string())
 }
 
 fn bom_name(bom: Option<Bom>) -> Option<&'static str> {
@@ -332,6 +455,24 @@ pub fn replace_source(
 }
 
 #[tauri::command]
+pub fn new_document(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+) -> Result<DocumentSnapshot, String> {
+    let label = window.label();
+    {
+        let mut sessions = lock(&state.sessions)?;
+        let session = sessions
+            .get_mut(label)
+            .ok_or_else(|| format!("window session not found: {label}"))?;
+        reset_session_to_new_document(session);
+    }
+    windows::update_window_title(&app, label);
+    snapshot_for(state.inner(), label)
+}
+
+#[tauri::command]
 pub async fn open_file_dialog(
     app: AppHandle,
     window: WebviewWindow,
@@ -446,6 +587,149 @@ pub fn recent_files(state: State<'_, AppState>) -> Result<Vec<String>, String> {
         .iter()
         .map(|path| path.display().to_string())
         .collect())
+}
+
+#[tauri::command]
+pub fn create_file(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    parent_dir: Option<String>,
+    name: String,
+) -> Result<String, String> {
+    let workspace_root = window_workspace_root(state.inner(), window.label())?;
+    let target_dir = match parent_dir.as_deref().filter(|p| !p.trim().is_empty()) {
+        Some(raw) => {
+            let abs = absolute_path(Path::new(raw))?;
+            let canonical = canonicalize_clean(&abs).map_err(|error| error.to_string())?;
+            if !path_starts_with(&canonical, &workspace_root) {
+                return Err("target folder is outside the opened workspace".to_string());
+            }
+            canonical
+        }
+        None => workspace_root,
+    };
+    state.approve_root(target_dir.clone())?;
+    let created = lock(&state.files)?
+        .create_file(&target_dir, &name)
+        .map_err(|error| error.to_string())?;
+    Ok(created.display().to_string())
+}
+
+#[tauri::command]
+pub fn create_folder(
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    parent_dir: Option<String>,
+    name: String,
+) -> Result<String, String> {
+    let workspace_root = window_workspace_root(state.inner(), window.label())?;
+    let target_dir = match parent_dir.as_deref().filter(|p| !p.trim().is_empty()) {
+        Some(raw) => {
+            let abs = absolute_path(Path::new(raw))?;
+            let canonical = canonicalize_clean(&abs).map_err(|error| error.to_string())?;
+            if !path_starts_with(&canonical, &workspace_root) {
+                return Err("target folder is outside the opened workspace".to_string());
+            }
+            canonical
+        }
+        None => workspace_root,
+    };
+    state.approve_root(target_dir.clone())?;
+    let created = lock(&state.files)?
+        .create_dir(&target_dir, &name)
+        .map_err(|error| error.to_string())?;
+    Ok(created.display().to_string())
+}
+
+#[tauri::command]
+pub fn rename_entry(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    path: String,
+    new_name: String,
+) -> Result<RenameOutcome, String> {
+    let label = window.label();
+    let workspace_root = window_workspace_root(state.inner(), label)?;
+    let abs = absolute_path(Path::new(&path))?;
+    let canonical_old = canonicalize_clean(&abs).map_err(|error| error.to_string())?;
+    if paths_equal(&canonical_old, &workspace_root)
+        || !path_starts_with(&canonical_old, &workspace_root)
+    {
+        return Err("cannot rename outside the opened workspace".to_string());
+    }
+    let canonical_new = lock(&state.files)?
+        .rename_path(&canonical_old, &new_name)
+        .map_err(|error| error.to_string())?;
+
+    let affected = {
+        let mut sessions = lock(&state.sessions)?;
+        sync_sessions_after_rename(&mut sessions, &canonical_old, &canonical_new)
+    };
+    for affected_label in &affected {
+        windows::update_window_title(&app, affected_label);
+        if affected_label != label
+            && let Ok(doc) = snapshot_for(state.inner(), affected_label)
+        {
+            let _ = app.emit_to(affected_label, "document-opened", doc);
+        }
+    }
+    let current_document = if affected.iter().any(|l| l == label) {
+        Some(snapshot_for(state.inner(), label)?)
+    } else {
+        None
+    };
+
+    Ok(RenameOutcome {
+        old_path: canonical_old.display().to_string(),
+        new_path: canonical_new.display().to_string(),
+        current_document,
+    })
+}
+
+#[tauri::command]
+pub fn delete_entry(
+    app: AppHandle,
+    window: WebviewWindow,
+    state: State<'_, AppState>,
+    path: String,
+) -> Result<DeleteOutcome, String> {
+    let label = window.label();
+    let workspace_root = window_workspace_root(state.inner(), label)?;
+    let abs = absolute_path(Path::new(&path))?;
+    let canonical_target = canonicalize_clean(&abs).map_err(|error| error.to_string())?;
+    if paths_equal(&canonical_target, &workspace_root)
+        || !path_starts_with(&canonical_target, &workspace_root)
+    {
+        return Err("cannot delete outside the opened workspace".to_string());
+    }
+    lock(&state.files)?
+        .delete_path(&canonical_target)
+        .map_err(|error| error.to_string())?;
+
+    let (affected, reset_current) = {
+        let mut sessions = lock(&state.sessions)?;
+        sync_sessions_after_delete(&mut sessions, &canonical_target, label)
+    };
+    for affected_label in &affected {
+        windows::update_window_title(&app, affected_label);
+        if affected_label != label
+            && let Ok(doc) = snapshot_for(state.inner(), affected_label)
+        {
+            let _ = app.emit_to(affected_label, "document-opened", doc);
+        }
+    }
+    let current_document = if reset_current {
+        Some(snapshot_for(state.inner(), label)?)
+    } else {
+        None
+    };
+
+    Ok(DeleteOutcome {
+        deleted_path: canonical_target.display().to_string(),
+        reset_current,
+        current_document,
+    })
 }
 
 #[tauri::command]

@@ -1,13 +1,14 @@
 // Windows Typora 1 collapsible sidebar (`#typora-sidebar`) with side-by-side
 // `Files` and `Outline` top tabs, full-bleed `.file-node-background` rows,
-// drag-resizable edge (`#typora-sidebar-resizer`), and footer with folder menu.
+// right-click file/folder context menu (create, rename, delete), drag-resizable
+// edge (`#typora-sidebar-resizer`), and footer with folder menu.
 //
 // Adapted from Marpora (`web/src/chrome/Sidebar.tsx`, commit
 // `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
 // licensed under the Apache License, Version 2.0.
 
 import { createEffect, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import { type Backend, type FileEntry, type FileTree, report } from "../ipc";
+import { type Backend, type DocumentSnapshot, type FileEntry, type FileTree, report } from "../ipc";
 import { basename, splitName } from "./library";
 import { type OutlineItem, saveSidebar, setUi, ui } from "./store";
 
@@ -17,6 +18,25 @@ const MIN_SIDEBAR_WIDTH = 180;
 const MAX_SIDEBAR_WIDTH = 520;
 
 type SortOrder = "name-asc" | "name-desc";
+
+interface ContextMenuState {
+  x: number;
+  y: number;
+  parentDir: string;
+  target: FileEntry | null;
+}
+
+interface PendingCreate {
+  kind: "file" | "folder";
+  parentDir: string;
+  depth: number;
+}
+
+interface PendingDelete {
+  path: string;
+  name: string;
+  isDir: boolean;
+}
 
 function clampWidth(width: number): number {
   return Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, Math.round(width)));
@@ -35,11 +55,17 @@ function applySidebarWidth(width: number): void {
   document.documentElement.style.setProperty("--sidebar-width", `${clampWidth(width)}px`);
 }
 
+function parentDirOf(path: string, root: string): string {
+  const idx = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return idx > 0 ? path.slice(0, idx) : root;
+}
+
 export interface SidebarProps {
   backend: Backend;
   onOutlineClick(pos: number, index?: number): void;
   onOpenFile(path: string): void;
   onOpenMatch(path: string, line: number): void;
+  onDocumentSync?(doc: DocumentSnapshot): void;
   selectedText(): string;
 }
 
@@ -67,23 +93,32 @@ export function Sidebar(props: SidebarProps) {
   const [sortOrder, setSortOrder] = createSignal<SortOrder>("name-asc");
   const [collapsedDirs, setCollapsedDirs] = createSignal<ReadonlySet<string>>(new Set());
   const [menuOpen, setMenuOpen] = createSignal(false);
+  const [contextMenu, setContextMenu] = createSignal<ContextMenuState | null>(null);
+  const [renamingPath, setRenamingPath] = createSignal<string | null>(null);
+  const [pendingCreate, setPendingCreate] = createSignal<PendingCreate | null>(null);
+  const [pendingDelete, setPendingDelete] = createSignal<PendingDelete | null>(null);
+  const [errorMsg, setErrorMsg] = createSignal<string | null>(null);
 
   let filesMenuRef: HTMLUListElement | undefined;
   let menuBtnRef: HTMLButtonElement | undefined;
+  let ctxMenuRef: HTMLUListElement | undefined;
 
   onMount(() => {
     applySidebarWidth(savedSidebarWidth());
     const onMouseDown = (e: MouseEvent) => {
-      if (!menuOpen()) return;
       const target = e.target as Node;
-      if (!filesMenuRef?.contains(target) && !menuBtnRef?.contains(target)) {
+      if (menuOpen() && !filesMenuRef?.contains(target) && !menuBtnRef?.contains(target)) {
         setMenuOpen(false);
+      }
+      if (contextMenu() && !ctxMenuRef?.contains(target)) {
+        setContextMenu(null);
       }
     };
     const onKeyDown = (e: KeyboardEvent) => {
-      if (menuOpen() && e.key === "Escape") {
-        setMenuOpen(false);
-      }
+      if (e.key !== "Escape") return;
+      if (menuOpen()) setMenuOpen(false);
+      if (contextMenu()) setContextMenu(null);
+      if (pendingDelete()) setPendingDelete(null);
     };
     document.addEventListener("mousedown", onMouseDown, true);
     document.addEventListener("keydown", onKeyDown, true);
@@ -95,12 +130,16 @@ export function Sidebar(props: SidebarProps) {
 
   createEffect(() => saveSidebar());
 
+  const reloadTree = () => {
+    void props.backend.listFiles().then(setTree, report);
+  };
+
   createEffect(
     on(
       () => [ui.sidebar, ui.sidebarTab, ui.libraryVersion] as const,
       ([open, tab]) => {
         if (open && tab === "files") {
-          void props.backend.listFiles().then(setTree, report);
+          reloadTree();
         }
       },
     ),
@@ -108,6 +147,8 @@ export function Sidebar(props: SidebarProps) {
 
   const openFolder = async () => {
     setMenuOpen(false);
+    setContextMenu(null);
+    setErrorMsg(null);
     const next = await props.backend.openFolderDialog().catch(() => null);
     if (next) {
       setCollapsedDirs(new Set<string>());
@@ -118,6 +159,7 @@ export function Sidebar(props: SidebarProps) {
 
   const refreshFolder = () => {
     setMenuOpen(false);
+    setErrorMsg(null);
     setUi("libraryVersion", (v) => v + 1);
   };
 
@@ -128,6 +170,120 @@ export function Sidebar(props: SidebarProps) {
       else next.add(dirPath);
       return next;
     });
+  };
+
+  const ensureDirExpanded = (dirPath: string) => {
+    setCollapsedDirs((prev) => {
+      if (!prev.has(dirPath)) return prev;
+      const next = new Set(prev);
+      next.delete(dirPath);
+      return next;
+    });
+  };
+
+  const openContextMenu = (e: MouseEvent, target: FileEntry | null) => {
+    const currentTree = tree();
+    if (!currentTree) return;
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuOpen(false);
+    setErrorMsg(null);
+    const parentDir = target
+      ? target.isDir
+        ? target.path
+        : parentDirOf(target.path, currentTree.root)
+      : currentTree.root;
+    const menuWidth = 170;
+    const menuHeight = target ? 136 : 74;
+    const x = Math.max(4, Math.min(e.clientX, Math.max(4, window.innerWidth - menuWidth - 8)));
+    const y = Math.max(4, Math.min(e.clientY, Math.max(4, window.innerHeight - menuHeight - 8)));
+    setContextMenu({ x, y, parentDir, target });
+  };
+
+  const startCreate = (kind: "file" | "folder", parentDir: string) => {
+    const currentTree = tree();
+    if (!currentTree) return;
+    setContextMenu(null);
+    setRenamingPath(null);
+    setErrorMsg(null);
+    ensureDirExpanded(parentDir);
+    const parentEntry = currentTree.entries.find((e) => e.path === parentDir);
+    const depth = parentDir === currentTree.root ? 0 : parentEntry ? parentEntry.depth + 1 : 0;
+    setPendingCreate({ kind, parentDir, depth });
+  };
+
+  const commitCreate = async (rawName: string) => {
+    const pending = pendingCreate();
+    setPendingCreate(null);
+    const name = rawName.trim();
+    if (!pending || !name) return;
+    setErrorMsg(null);
+    try {
+      if (pending.kind === "file") {
+        const createdPath = await props.backend.createFile(pending.parentDir, name);
+        setUi("libraryVersion", (v) => v + 1);
+        reloadTree();
+        props.onOpenFile(createdPath);
+      } else {
+        await props.backend.createFolder(pending.parentDir, name);
+        setUi("libraryVersion", (v) => v + 1);
+        reloadTree();
+      }
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      report(err);
+    }
+  };
+
+  const startRename = (entry: FileEntry) => {
+    setContextMenu(null);
+    setPendingCreate(null);
+    setErrorMsg(null);
+    setRenamingPath(entry.path);
+  };
+
+  const commitRename = async (entry: FileEntry, rawName: string) => {
+    setRenamingPath(null);
+    const nextName = rawName.trim();
+    if (!nextName || nextName === entry.name) return;
+    setErrorMsg(null);
+    try {
+      const outcome = await props.backend.renameEntry(entry.path, nextName);
+      if (outcome.currentDocument) {
+        props.onDocumentSync?.(outcome.currentDocument);
+      }
+      setUi("libraryVersion", (v) => v + 1);
+      reloadTree();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      report(err);
+    }
+  };
+
+  const requestDelete = (entry: FileEntry) => {
+    setContextMenu(null);
+    setPendingCreate(null);
+    setRenamingPath(null);
+    setErrorMsg(null);
+    setPendingDelete({ path: entry.path, name: entry.name, isDir: entry.isDir });
+  };
+
+  const confirmDelete = async () => {
+    const target = pendingDelete();
+    setPendingDelete(null);
+    if (!target) return;
+    setErrorMsg(null);
+    try {
+      const outcome = await props.backend.deleteEntry(target.path);
+      if (outcome.currentDocument) {
+        props.onDocumentSync?.(outcome.currentDocument);
+      }
+      setUi("libraryVersion", (v) => v + 1);
+      reloadTree();
+    } catch (err) {
+      setErrorMsg(err instanceof Error ? err.message : String(err));
+      report(err);
+    }
   };
 
   const startResize = (e: MouseEvent) => {
@@ -178,8 +334,6 @@ export function Sidebar(props: SidebarProps) {
     }
 
     if (order === "name-desc") {
-      // Reverse sibling order within flat top-level list when no subdirectories are present,
-      // or sort by depth-preserving directory/name descending.
       const hasNested = visible.some((e) => e.depth > 0);
       if (!hasNested) {
         return [...visible].sort((a, b) => {
@@ -192,6 +346,7 @@ export function Sidebar(props: SidebarProps) {
   };
 
   return (
+    <>
     <aside
       id="typora-sidebar"
       class="stopselect sidebar-menu use-file-tree-style"
@@ -260,27 +415,84 @@ export function Sidebar(props: SidebarProps) {
               </div>
             </div>
           </Show>
-          <div id="file-library-tree" class="no-selection" data-after-content="No Folder is Opened." tabindex="0">
+          <Show when={errorMsg()}>
+            {(msg) => (
+              <div class="ty-sidebar-error" role="alert">
+                <span>{msg()}</span>
+                <button
+                  type="button"
+                  class="ty-sidebar-error-close"
+                  aria-label="Dismiss error"
+                  onClick={() => setErrorMsg(null)}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </Show>
+          <div
+            id="file-library-tree"
+            class="no-selection"
+            data-after-content="No Folder is Opened."
+            tabindex="0"
+            onContextMenu={(e) => openContextMenu(e, null)}
+          >
             <Show
               when={tree()}
               fallback={<div class="file-library-empty">No Folder is Opened.</div>}
             >
               {(current) => (
                 <>
-                  <div class="file-library-node file-tree-node file-node-root file-node-expanded" data-path={current().root}>
+                  <div
+                    class="file-library-node file-tree-node file-node-root file-node-expanded"
+                    data-path={current().root}
+                    onContextMenu={(e) => openContextMenu(e, null)}
+                  >
                     <div class="file-node-background" />
                     <div class="file-node-content">
                       <span class="file-node-title">{basename(current().root)}</span>
                     </div>
                   </div>
+                  <Show when={pendingCreate()?.parentDir === current().root ? pendingCreate() : null}>
+                    {(creating) => (
+                      <InlineCreateRow
+                        kind={creating().kind}
+                        depth={creating().depth}
+                        onCommit={(name) => void commitCreate(name)}
+                        onCancel={() => setPendingCreate(null)}
+                      />
+                    )}
+                  </Show>
                   <For each={visibleEntries()}>
                     {(entry) => (
-                      <TreeRow
-                        entry={entry}
-                        collapsed={collapsedDirs().has(entry.path)}
-                        onToggleDir={toggleDir}
-                        onOpenFile={props.onOpenFile}
-                      />
+                      <>
+                        <TreeRow
+                          entry={entry}
+                          collapsed={collapsedDirs().has(entry.path)}
+                          renaming={renamingPath() === entry.path}
+                          onToggleDir={toggleDir}
+                          onOpenFile={props.onOpenFile}
+                          onContextMenu={(e) => openContextMenu(e, entry)}
+                          onCommitRename={(nextName) => void commitRename(entry, nextName)}
+                          onCancelRename={() => setRenamingPath(null)}
+                        />
+                        <Show
+                          when={
+                            entry.isDir && pendingCreate()?.parentDir === entry.path
+                              ? pendingCreate()
+                              : null
+                          }
+                        >
+                          {(creating) => (
+                            <InlineCreateRow
+                              kind={creating().kind}
+                              depth={creating().depth}
+                              onCommit={(name) => void commitCreate(name)}
+                              onCancel={() => setPendingCreate(null)}
+                            />
+                          )}
+                        </Show>
+                      </>
                     )}
                   </For>
                 </>
@@ -381,14 +593,147 @@ export function Sidebar(props: SidebarProps) {
         onMouseDown={startResize}
       />
     </aside>
+
+    <Show when={contextMenu()}>
+      {(ctx) => (
+        <ul
+          ref={ctxMenuRef}
+          id="file-library-context-menu"
+          class="dropdown-menu ty-file-context-menu"
+          role="menu"
+          style={{ left: `${ctx().x}px`, top: `${ctx().y}px` }}
+        >
+          <li role="menuitem">
+            <button
+              type="button"
+              id="ctx-new-file"
+              class="ty-context-menu-btn"
+              onClick={() => startCreate("file", ctx().parentDir)}
+            >
+              New File
+            </button>
+          </li>
+          <li role="menuitem">
+            <button
+              type="button"
+              id="ctx-new-folder"
+              class="ty-context-menu-btn"
+              onClick={() => startCreate("folder", ctx().parentDir)}
+            >
+              New Folder
+            </button>
+          </li>
+          <Show when={ctx().target}>
+            {(target) => (
+              <>
+                <li class="divider" />
+                <li role="menuitem">
+                  <button
+                    type="button"
+                    id="ctx-rename"
+                    class="ty-context-menu-btn"
+                    onClick={() => startRename(target())}
+                  >
+                    Rename
+                  </button>
+                </li>
+                <li role="menuitem">
+                  <button
+                    type="button"
+                    id="ctx-delete"
+                    class="ty-context-menu-btn ty-context-menu-danger"
+                    onClick={() => requestDelete(target())}
+                  >
+                    Delete
+                  </button>
+                </li>
+              </>
+            )}
+          </Show>
+        </ul>
+      )}
+    </Show>
+
+    <Show when={pendingDelete()}>
+      {(del) => (
+        <DeleteConfirmDialog
+          name={del().name}
+          isDir={del().isDir}
+          onConfirm={() => void confirmDelete()}
+          onCancel={() => setPendingDelete(null)}
+        />
+      )}
+    </Show>
+    </>
+  );
+}
+
+function InlineCreateRow(props: {
+  kind: "file" | "folder";
+  depth: number;
+  onCommit(name: string): void;
+  onCancel(): void;
+}) {
+  let inputRef!: HTMLInputElement;
+  let settled = false;
+  const indentPx = () => Math.min(props.depth, 8) * 14 + 14;
+
+  const commit = () => {
+    if (settled) return;
+    settled = true;
+    const val = inputRef.value.trim();
+    if (val) props.onCommit(val);
+    else props.onCancel();
+  };
+
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    props.onCancel();
+  };
+
+  onMount(() => {
+    requestAnimationFrame(() => {
+      inputRef?.focus();
+    });
+  });
+
+  return (
+    <div class="file-library-node file-tree-node ty-inline-create-row">
+      <div class="file-node-background" />
+      <div class="file-node-content" style={{ "padding-left": `${indentPx()}px` }}>
+        <input
+          ref={inputRef}
+          type="text"
+          class="file-tree-rename-input"
+          placeholder={props.kind === "file" ? "Untitled.md" : "New Folder"}
+          spellcheck={false}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commit();
+            } else if (e.key === "Escape") {
+              e.preventDefault();
+              e.stopPropagation();
+              cancel();
+            }
+          }}
+          onBlur={() => commit()}
+        />
+      </div>
+    </div>
   );
 }
 
 function TreeRow(props: {
   entry: FileEntry;
   collapsed: boolean;
+  renaming: boolean;
   onToggleDir(path: string): void;
   onOpenFile(path: string): void;
+  onContextMenu(e: MouseEvent): void;
+  onCommitRename(newName: string): void;
+  onCancelRename(): void;
 }) {
   const [name, ext] = splitName(props.entry.name, props.entry.isDir);
   const indentPx = () => Math.min(props.entry.depth, 8) * 14 + 14;
@@ -404,9 +749,11 @@ function TreeRow(props: {
       data-path={props.entry.path}
       data-is-directory={String(props.entry.isDir)}
       onClick={() => {
+        if (props.renaming) return;
         if (props.entry.isDir) props.onToggleDir(props.entry.path);
         else props.onOpenFile(props.entry.path);
       }}
+      onContextMenu={(e) => props.onContextMenu(e)}
     >
       <div class="file-node-background" />
       <div class="file-node-content" style={{ "padding-left": `${indentPx()}px` }}>
@@ -415,12 +762,137 @@ function TreeRow(props: {
             <DirCaretIcon collapsed={props.collapsed} />
           </span>
         </Show>
-        <span class="file-node-title" title={props.entry.path}>
-          <span class="file-node-title-name-part">{name}</span>
-          <span class="file-node-title-ext-part">{ext}</span>
-        </span>
+        <Show
+          when={props.renaming}
+          fallback={
+            <span class="file-node-title" title={props.entry.path}>
+              <span class="file-node-title-name-part">{name}</span>
+              <span class="file-node-title-ext-part">{ext}</span>
+            </span>
+          }
+        >
+          <InlineRenameInput
+            initialValue={props.entry.name}
+            stemLength={name.length}
+            onCommit={props.onCommitRename}
+            onCancel={props.onCancelRename}
+          />
+        </Show>
       </div>
     </div>
+  );
+}
+
+function InlineRenameInput(props: {
+  initialValue: string;
+  stemLength: number;
+  onCommit(name: string): void;
+  onCancel(): void;
+}) {
+  let inputRef!: HTMLInputElement;
+  let settled = false;
+
+  const commit = () => {
+    if (settled) return;
+    settled = true;
+    props.onCommit(inputRef.value);
+  };
+
+  const cancel = () => {
+    if (settled) return;
+    settled = true;
+    props.onCancel();
+  };
+
+  onMount(() => {
+    requestAnimationFrame(() => {
+      if (!inputRef) return;
+      inputRef.focus();
+      inputRef.setSelectionRange(0, props.stemLength);
+    });
+  });
+
+  return (
+    <input
+      ref={inputRef}
+      type="text"
+      class="file-tree-rename-input"
+      value={props.initialValue}
+      spellcheck={false}
+      onClick={(e) => e.stopPropagation()}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          commit();
+        } else if (e.key === "Escape") {
+          e.preventDefault();
+          e.stopPropagation();
+          cancel();
+        }
+      }}
+      onBlur={() => commit()}
+    />
+  );
+}
+
+function DeleteConfirmDialog(props: {
+  name: string;
+  isDir: boolean;
+  onConfirm(): void;
+  onCancel(): void;
+}) {
+  let deleteBtn!: HTMLButtonElement;
+
+  onMount(() => {
+    requestAnimationFrame(() => deleteBtn?.focus());
+  });
+
+  return (
+    <>
+      <div class="modal-backdrop in" onMouseDown={() => props.onCancel()} />
+      <div
+        class="modal in"
+        id="delete-confirm-dialog"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-confirm-title"
+        aria-describedby="delete-confirm-desc"
+        style={{ display: "flex" }}
+        onMouseDown={(e) => e.target === e.currentTarget && props.onCancel()}
+      >
+        <div class="modal-dialog">
+          <div class="modal-content">
+            <div class="modal-header">
+              <div class="modal-title" id="delete-confirm-title">
+                Delete {props.isDir ? "Folder" : "File"}
+              </div>
+            </div>
+            <div class="modal-body" id="delete-confirm-desc">
+              Are you sure you want to permanently delete "{props.name}"?
+            </div>
+            <div class="modal-footer">
+              <button
+                type="button"
+                id="delete-cancel-btn"
+                class="btn btn-default"
+                onClick={() => props.onCancel()}
+              >
+                Cancel
+              </button>
+              <button
+                ref={deleteBtn}
+                type="button"
+                id="delete-confirm-btn"
+                class="btn btn-danger"
+                onClick={() => props.onConfirm()}
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </>
   );
 }
 

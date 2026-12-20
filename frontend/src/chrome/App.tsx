@@ -7,7 +7,7 @@
 // licensed under the Apache License, Version 2.0.
 
 import { createEffect, Show } from "solid-js";
-import type { Backend } from "../ipc";
+import type { Backend, DocumentSnapshot } from "../ipc";
 import { CloseDialog } from "./CloseDialog";
 import { QuickOpen } from "./QuickOpen";
 import type { Search } from "./search";
@@ -22,6 +22,7 @@ export interface ChromeProps {
   onOutlineClick(pos: number, index?: number): void;
   onOpenFile(path: string): void;
   onOpenMatch(path: string, line: number): void;
+  onDocumentSync?(doc: DocumentSnapshot): void;
   selectedText(): string;
   onToggleSidebar(): void;
   onToggleSource(): void;
@@ -52,6 +53,7 @@ export function App(props: ChromeProps) {
         onOutlineClick={props.onOutlineClick}
         onOpenFile={props.onOpenFile}
         onOpenMatch={props.onOpenMatch}
+        onDocumentSync={props.onDocumentSync}
         selectedText={props.selectedText}
       />
       <QuickOpen backend={props.backend} onOpenFile={props.onOpenFile} />
