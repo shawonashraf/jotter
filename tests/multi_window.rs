@@ -3,12 +3,13 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use jotter::app::open_startup_file;
-use jotter::commands::apply_reload_to_session;
+use jotter::commands::{apply_reload_to_session, resolve_export_theme};
 use jotter::menu::TOP_LEVEL_MENUS;
-use jotter::settings::{Settings, SettingsFile};
+use jotter::settings::{Appearance, Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
-use jotter::windows::window_title;
+use jotter::windows::{BUNDLED_DARK_CSS, BUNDLED_LIGHT_CSS, theme_file_url, window_title};
 use jotter_document_core::{Document, Patch};
+use jotter_export_service::{ExportOptions, ExportService};
 use jotter_file_service::FileService;
 use jotter_md::Flavor;
 
@@ -320,4 +321,52 @@ fn open_startup_file_loads_valid_markdown_and_rejects_sensitive_or_missing() {
     assert_eq!(main.document.as_str(), "# Hello\n\nBody.\n");
     assert!(main.stamp.is_some());
     assert_eq!(window_title(main), "synthetic.md — jotter");
+}
+
+#[test]
+fn styled_export_uses_bundled_default_theme_css_when_state_theme_is_none() {
+    let temp = tempfile::tempdir().unwrap();
+    let light_state = AppState::new(temp.path().to_path_buf(), Settings::default(), None, false);
+    assert!(light_state.theme.lock().unwrap().is_none());
+
+    let light_theme = resolve_export_theme(&light_state, true).unwrap().unwrap();
+    let document = Document::from_utf8("# Bundled Export\n\nBody.\n");
+    let light_output =
+        ExportService::export_html(&document, Some(&light_theme), &ExportOptions::default())
+            .unwrap();
+    assert!(light_output.html.contains(BUNDLED_LIGHT_CSS.trim()));
+
+    let dark_settings = Settings {
+        appearance: Appearance::Dark,
+        ..Settings::default()
+    };
+    let dark_state = AppState::new(temp.path().to_path_buf(), dark_settings, None, true);
+    let dark_theme = resolve_export_theme(&dark_state, true).unwrap().unwrap();
+    let dark_output =
+        ExportService::export_html(&document, Some(&dark_theme), &ExportOptions::default())
+            .unwrap();
+    assert!(dark_output.html.contains(BUNDLED_DARK_CSS.trim()));
+
+    assert!(resolve_export_theme(&dark_state, false).unwrap().is_none());
+}
+
+#[test]
+fn theme_file_url_preserves_nested_subdirectories_with_verbatim_prefix() {
+    let temp = tempfile::tempdir().unwrap();
+    let themes_dir = temp.path().join("themes");
+    let nested = themes_dir.join("sub").join("deep");
+    fs::create_dir_all(&nested).unwrap();
+    let css = nested.join("custom theme.css");
+    fs::write(&css, "body {}\n").unwrap();
+
+    #[cfg(windows)]
+    let prefixed_themes = PathBuf::from(format!(r"\\?\{}", themes_dir.display()));
+    #[cfg(not(windows))]
+    let prefixed_themes = themes_dir.clone();
+
+    let url = theme_file_url(&prefixed_themes, &css);
+    assert_eq!(
+        url,
+        "http://jotter-theme.localhost/sub/deep/custom%20theme.css"
+    );
 }

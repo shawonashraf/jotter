@@ -255,7 +255,7 @@ export const tablePlugin = new Plugin({
       const spec = {
         tableEdit: true,
         col: at.col,
-        align: at.table.child(0).child(0).child(at.col)?.attrs.align ?? null,
+        align: at.table.child(0).child(0).maybeChild(at.col)?.attrs.align ?? null,
       };
       return DecorationSet.create(state.doc, [Decoration.node(at.pos, at.pos + at.table.nodeSize, {}, spec)]);
     },

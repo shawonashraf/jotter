@@ -24,7 +24,7 @@ declare global {
   }
 }
 
-const DEFAULT_CORPUS_DIR = "C:\\Users\\Shawon\\Projects\\typora-rust-spikes\\spikes\\002-theme-compat\\staged-themes";
+const DEFAULT_CORPUS_DIR = "";
 const REPORT_PATH = path.resolve(process.cwd(), "..", "docs", "evidence", "theme-corpus-report.json");
 const THEME_ORIGIN = "http://jotter-theme.localhost";
 const APP_ORIGIN = "http://127.0.0.1:1420";
@@ -113,13 +113,13 @@ interface ResolvedTheme {
 }
 
 function resolveCorpusThemes(): ResolvedTheme[] {
-  const corpusDir = process.env.JOTTER_THEME_CORPUS_DIR || DEFAULT_CORPUS_DIR;
+  const corpusDir = (process.env.JOTTER_THEME_CORPUS_DIR || DEFAULT_CORPUS_DIR).trim();
   const typoraDir = process.env.JOTTER_TYPORA_THEMES_DIR?.trim() ?? "";
   const roots: { dir: string; sourceGroup: "staged-themes" | "typora-runtime-themes" }[] = [];
-  if (fs.existsSync(corpusDir)) {
+  if (corpusDir && fs.existsSync(corpusDir)) {
     roots.push({ dir: path.resolve(corpusDir), sourceGroup: "staged-themes" });
   }
-  if (typoraDir && fs.existsSync(typoraDir) && path.resolve(typoraDir) !== path.resolve(corpusDir)) {
+  if (typoraDir && fs.existsSync(typoraDir) && (!corpusDir || path.resolve(typoraDir) !== path.resolve(corpusDir))) {
     roots.push({ dir: path.resolve(typoraDir), sourceGroup: "typora-runtime-themes" });
   }
 

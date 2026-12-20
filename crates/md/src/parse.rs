@@ -100,7 +100,21 @@ struct LineIndex {
 impl LineIndex {
     fn new(src: &str) -> Self {
         let mut starts = vec![0];
-        starts.extend(src.match_indices('\n').map(|(i, _)| i + 1));
+        let bytes = src.as_bytes();
+        let mut i = 0;
+        while i < bytes.len() {
+            match bytes[i] {
+                b'\r' => {
+                    if bytes.get(i + 1) == Some(&b'\n') {
+                        i += 1;
+                    }
+                    starts.push(i + 1);
+                }
+                b'\n' => starts.push(i + 1),
+                _ => {}
+            }
+            i += 1;
+        }
         LineIndex {
             starts,
             len: src.len(),
@@ -145,7 +159,7 @@ impl<'s> Cx<'s> {
         let text = &self.src[start..limit];
         // Drop trailing blank lines but keep trailing spaces of the last content line.
         let content_end = start + text.trim_end().len();
-        let end = match self.src[content_end..limit].find('\n') {
+        let end = match self.src[content_end..limit].find(['\n', '\r']) {
             Some(nl) => content_end + nl,
             None => limit,
         };
@@ -173,7 +187,7 @@ impl<'s> Cx<'s> {
         let start = gap.start + leading_ws_len(text);
         // Back up to the start of the line so indentation is preserved.
         let start = self.src[..start]
-            .rfind('\n')
+            .rfind(['\n', '\r'])
             .map_or(0, |i| i + 1)
             .max(gap.start);
         let end = gap.start + text.trim_end().len();

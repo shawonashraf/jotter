@@ -381,3 +381,96 @@ fn yaml_export_settings_disabled_by_default_and_honored_when_opted_in() {
     assert!(opted_in_output.html.contains("<footer>Nested footer</footer>"));
     assert!(opted_in_output.report.ignored_yaml_settings.is_empty());
 }
+
+#[test]
+fn standalone_export_blocks_local_exfiltration_and_obfuscated_remote_urls() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    let docs = root.join("nested/docs");
+    fs::create_dir_all(docs.join(".ssh")).unwrap();
+
+    let outside_secret = root.join("secret.png");
+    let secret_bytes = b"TOP-SECRET-PNG-BYTES";
+    fs::write(&outside_secret, secret_bytes).unwrap();
+    let ssh_key = docs.join(".ssh/id_rsa");
+    fs::write(&ssh_key, b"PRIVATE-SSH-KEY-BYTES").unwrap();
+
+    let abs_secret = outside_secret.display().to_string();
+    let win_literal = r"C:\Users\victim\secret.png";
+    let markdown = format!(
+        "![rel](../../secret.png)\n\n\
+         ![abs]({abs_secret})\n\n\
+         ![win]({win_literal})\n\n\
+         <img src=\"{abs_secret}\" alt=\"raw-abs\">\n\n\
+         ![ssh](.ssh/id_rsa)\n\n\
+         <img src=\" &#104;ttps://example.com/a.png\" alt=\"obfuscated\">\n"
+    );
+    let document = Document::from_utf8(&markdown);
+    let options = ExportOptions {
+        resource_mode: ResourceMode::Standalone,
+        base_dir: Some(docs),
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, None, &options).unwrap();
+
+    assert!(
+        !output.html.contains("data:image/png;base64,"),
+        "blocked local images must never be embedded: {}",
+        output.html
+    );
+    assert!(
+        !output.html.contains("data:application/octet-stream;base64,"),
+        "sensitive local files must never be embedded: {}",
+        output.html
+    );
+    assert!(
+        !output.html.contains("example.com/a.png"),
+        "entity-obfuscated remote URL must be stripped: {}",
+        output.html
+    );
+    assert!(!output.html.contains("../../secret.png"));
+    assert!(!output.html.contains(".ssh/id_rsa"));
+    assert!(!output.html.contains("secret.png"));
+
+    for expected in [
+        "../../secret.png",
+        abs_secret.as_str(),
+        "C:%5CUsers%5Cvictim%5Csecret.png",
+        ".ssh/id_rsa",
+        "example.com/a.png",
+    ] {
+        assert!(
+            output
+                .report
+                .blocked_resources
+                .iter()
+                .any(|entry| entry.contains(expected)),
+            "expected {expected:?} in blocked_resources: {:?}",
+            output.report.blocked_resources
+        );
+    }
+}
+
+#[test]
+fn sanitize_handles_closing_tags_with_ascii_whitespace() {
+    let document = Document::from_utf8(
+        "<script>alert(1)</script >\n\n<p>kept-after-script</p>\n\n\
+         <iframe src=\"https://evil.example\"></iframe\t\n>\n\n<p>kept-after-iframe</p>\n",
+    );
+
+    let output = ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+
+    assert!(!output.html.to_ascii_lowercase().contains("<script"));
+    assert!(!output.html.to_ascii_lowercase().contains("<iframe"));
+    assert!(
+        output.html.contains("<p>kept-after-script</p>"),
+        "content after </script > must be preserved: {}",
+        output.html
+    );
+    assert!(
+        output.html.contains("<p>kept-after-iframe</p>"),
+        "content after </iframe\\t\\n> must be preserved: {}",
+        output.html
+    );
+}

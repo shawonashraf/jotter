@@ -204,7 +204,7 @@ export function Preferences(props: { backend: Backend; settings: Settings; theme
       groups: [
         {
           title: "Network & Themes",
-          hint: "Remote images, fonts, and stylesheets are blocked by default.",
+          hint: "Remote images, fonts, and stylesheets are blocked by default. Applies immediately to standalone exports; WebView2 live-editor CSP changes take effect on next app launch.",
           items: [
             {
               kind: "check",

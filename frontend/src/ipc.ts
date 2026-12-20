@@ -251,6 +251,37 @@ export function report(err: unknown): void {
   console.error("[jotter]", err);
 }
 
+/**
+ * Resolve an image or media URL for the live editor.
+ * Preserves `data:`, `blob:`, `http://`, `https://`, `//`, and `#` URLs untouched,
+ * and rewrites relative local paths to the window-scoped `jotter-asset` protocol
+ * when running inside Tauri.
+ */
+export function resolveAssetUrl(src: string, windowLabel: string, isTauri: boolean = inTauri): string {
+  const trimmed = src.trim();
+  if (!trimmed || trimmed.startsWith("#")) return src;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.startsWith("data:") ||
+    lower.startsWith("blob:") ||
+    lower.startsWith("http://") ||
+    lower.startsWith("https://") ||
+    lower.startsWith("//")
+  ) {
+    return src;
+  }
+  if (!isTauri) return src;
+  const suffixIndex = trimmed.search(/[?#]/);
+  const pathPart = suffixIndex >= 0 ? trimmed.slice(0, suffixIndex) : trimmed;
+  const suffix = suffixIndex >= 0 ? trimmed.slice(suffixIndex) : "";
+  const segments = pathPart
+    .split(/[\\/]+/)
+    .filter((segment) => segment.length > 0 && segment !== ".")
+    .map(encodeURIComponent);
+  if (segments.length === 0) return src;
+  return `http://jotter-asset.localhost/${encodeURIComponent(windowLabel)}/${segments.join("/")}${suffix}`;
+}
+
 export async function connect(): Promise<Backend> {
   if (inTauri) {
     const { createTauriBackend } = await import("./ipc-tauri");

@@ -11,7 +11,7 @@ use jotter_export_service::{
 };
 use jotter_file_service::{ExternalChange, FileTree, LoadedFile};
 use jotter_md::Flavor;
-use jotter_theme_service::ThemeInfo;
+use jotter_theme_service::{ThemeBundle, ThemeInfo};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
@@ -700,6 +700,33 @@ pub fn blocked_resources(state: State<'_, AppState>) -> Result<Vec<BlockedEntry>
     Ok(state.blocked_resources())
 }
 
+/// Resolve the theme bundle for export. When `styled` is true and no external
+/// theme is loaded in `state.theme`, falls back to the bundled clean-room
+/// `jotter-light.css` or `jotter-dark.css` matching the active theme/appearance.
+pub fn resolve_export_theme(state: &AppState, styled: bool) -> Result<Option<ThemeBundle>, String> {
+    if !styled {
+        return Ok(None);
+    }
+    if let Some(theme) = lock(&state.theme)?.clone() {
+        return Ok(Some(theme));
+    }
+    let active_name = state.active_theme_name()?;
+    let settings = lock(&state.settings)?.clone();
+    let system_dark = *lock(&state.system_dark)?;
+    let fallback_name = if active_name == "jotter-dark" {
+        "jotter-dark"
+    } else if active_name == "jotter-light" {
+        "jotter-light"
+    } else if settings.appearance == crate::settings::Appearance::Dark
+        || (settings.appearance == crate::settings::Appearance::Auto && system_dark)
+    {
+        "jotter-dark"
+    } else {
+        "jotter-light"
+    };
+    Ok(Some(windows::bundled_theme_bundle(fallback_name)))
+}
+
 #[tauri::command]
 pub async fn export_document(
     app: AppHandle,
@@ -754,7 +781,7 @@ pub async fn export_document(
             .or_else(|| target_path.parent().map(Path::to_path_buf));
         let document = session.document.clone();
         drop(sessions);
-        let theme = lock(&state.theme)?.clone();
+        let theme = resolve_export_theme(state.inner(), styled)?;
         let settings = lock(&state.settings)?.clone();
         (document, base_dir, theme, settings)
     };
@@ -834,10 +861,14 @@ pub async fn export_document(
 
 #[tauri::command]
 pub fn export_render_complete(
+    window: WebviewWindow,
     state: State<'_, AppState>,
     request_id: String,
     payload: RenderPayload,
 ) -> Result<(), String> {
+    if window.label() != request_id {
+        return Err("forbidden: caller window does not match export request".to_string());
+    }
     let sender = lock(&state.pending_export_renders)?.remove(&request_id);
     if let Some(sender) = sender {
         let _ = sender.send(payload);

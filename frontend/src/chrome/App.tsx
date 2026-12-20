@@ -8,6 +8,7 @@
 
 import { createEffect, Show } from "solid-js";
 import type { Backend } from "../ipc";
+import { CloseDialog } from "./CloseDialog";
 import { QuickOpen } from "./QuickOpen";
 import type { Search } from "./search";
 import { SearchPanel } from "./SearchPanel";
@@ -28,6 +29,9 @@ export interface ChromeProps {
   mountSource(el: HTMLElement): void;
   search: Search;
   onInsertTable(cols: number, rows: number): void;
+  onCloseSave?(): void | Promise<void>;
+  onCloseDiscard?(): void | Promise<void>;
+  onCloseCancel?(): void | Promise<void>;
 }
 
 export function App(props: ChromeProps) {
@@ -53,6 +57,13 @@ export function App(props: ChromeProps) {
       <QuickOpen backend={props.backend} onOpenFile={props.onOpenFile} />
       <Show when={ui.tableDialog}>
         <TableDialog onInsert={props.onInsertTable} />
+      </Show>
+      <Show when={ui.closeDialog}>
+        <CloseDialog
+          onSave={() => props.onCloseSave?.()}
+          onDiscard={() => props.onCloseDiscard?.()}
+          onCancel={() => props.onCloseCancel?.()}
+        />
       </Show>
       <content>
         <div id="write" ref={(el) => props.mountEditor(el)} />

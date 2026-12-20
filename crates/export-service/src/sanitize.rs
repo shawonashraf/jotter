@@ -79,7 +79,7 @@ fn is_script_uri(value: &str) -> bool {
     normalized.starts_with("javascript:") || normalized.starts_with("vbscript:")
 }
 
-fn decode_html_entities(input: &str) -> String {
+pub(crate) fn decode_html_entities(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     let bytes = input.as_bytes();
     let mut index = 0;
@@ -157,7 +157,6 @@ fn parse_entity(slice: &str) -> Option<(char, usize)> {
 fn remove_tag_blocks(html: &str, tag: &str) -> (String, usize) {
     let lower = html.to_ascii_lowercase();
     let open_pattern = format!("<{tag}");
-    let close_pattern = format!("</{tag}>");
     let mut out = String::with_capacity(html.len());
     let mut index = 0;
     let mut count = 0;
@@ -183,8 +182,8 @@ fn remove_tag_blocks(html: &str, tag: &str) -> (String, usize) {
                 count += 1;
                 continue;
             }
-            if let Some(close_relative) = lower[tag_end + 1..].find(&close_pattern) {
-                index = tag_end + 1 + close_relative + close_pattern.len();
+            if let Some(close_end) = find_close_tag_end(&lower, tag_end + 1, tag) {
+                index = close_end;
             } else {
                 index = html.len();
             }
@@ -195,4 +194,22 @@ fn remove_tag_blocks(html: &str, tag: &str) -> (String, usize) {
     }
     out.push_str(&html[index..]);
     (out, count)
+}
+
+fn find_close_tag_end(lower: &str, from: usize, tag: &str) -> Option<usize> {
+    let close_prefix = format!("</{tag}");
+    let bytes = lower.as_bytes();
+    let mut cursor = from;
+    while let Some(relative) = lower[cursor..].find(&close_prefix) {
+        let start = cursor + relative;
+        let mut pos = start + close_prefix.len();
+        while matches!(bytes.get(pos), Some(b' ' | b'\t' | b'\n' | b'\r')) {
+            pos += 1;
+        }
+        if bytes.get(pos) == Some(&b'>') {
+            return Some(pos + 1);
+        }
+        cursor = start + close_prefix.len();
+    }
+    None
 }

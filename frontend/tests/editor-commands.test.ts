@@ -1,13 +1,15 @@
 import { DOMSerializer } from "prosemirror-model";
 import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
-import { EditorView } from "prosemirror-view";
+import { DecorationSet, EditorView } from "prosemirror-view";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createSourceEditor } from "../src/chrome/source";
 import { alertOf, QuoteView, setAlert } from "../src/editor/alert";
 import { commands, createTable, insertTable } from "../src/editor/commands";
+import { nodeViews } from "../src/editor/nodeviews";
+import { readonlyPlugin, setReadonly } from "../src/editor/readonly";
 import { revealDecorations } from "../src/editor/reveal";
 import { MARK_ORDER, schema } from "../src/editor/schema";
-import { addColumn, addRow, goToNextCell, tableAt, tableMarkdown } from "../src/editor/table";
+import { addColumn, addRow, goToNextCell, tableAt, tableMarkdown, tablePlugin } from "../src/editor/table";
 import { tasksPlugin } from "../src/editor/tasks";
 import { createMemoryBackend } from "../src/ipc";
 
@@ -333,5 +335,73 @@ describe("schema and editor commands", () => {
     expect(source.active).toBe(false);
     expect(document.body.classList.contains("typora-sourceview-on")).toBe(false);
     source.destroy();
+  });
+
+  it("handles ragged table caret decorations without crashing", () => {
+    const ragged = schema.nodes.table.create(null, [
+      schema.nodes.table_head.create(
+        null,
+        schema.nodes.table_row.create(null, [schema.nodes.table_header.create({ align: "left" }, schema.text("H1"))]),
+      ),
+      schema.nodes.table_body.create(
+        null,
+        schema.nodes.table_row.create(null, [
+          schema.nodes.table_cell.create({ align: null }, schema.text("C1")),
+          schema.nodes.table_cell.create({ align: null }, schema.text("C2")),
+        ]),
+      ),
+    ]);
+    const doc = schema.nodes.doc.create(null, [ragged]);
+    // Place caret in the second cell of the body row (col=1, header only has col=0).
+    let posInExtraCell = -1;
+    doc.descendants((node, pos) => {
+      if (node.isText && node.text === "C2") posInExtraCell = pos + 1;
+    });
+    expect(posInExtraCell).toBeGreaterThan(0);
+    const state = EditorState.create({
+      doc,
+      selection: TextSelection.create(doc, posInExtraCell),
+      plugins: [tablePlugin],
+    });
+    expect(tableAt(state)?.col).toBe(1);
+    const decoFn = tablePlugin.props.decorations!;
+    const set = decoFn.call(tablePlugin, state);
+    expect(set).toBeInstanceOf(DecorationSet);
+    const found = (set as DecorationSet).find();
+    expect(found).toHaveLength(1);
+    expect((found[0] as unknown as { spec: Record<string, unknown> }).spec.align).toBeNull();
+  });
+
+  it("blocks image and fence-language sub-inputs in read-only mode", () => {
+    const doc = schema.nodes.doc.create(null, [
+      schema.nodes.paragraph.create(null, schema.nodes.image.create({ src: "a.png", alt: "alt", title: "" })),
+      schema.nodes.code_block.create({ info: "rust" }, schema.text("fn main() {}")),
+    ]);
+    const mount = document.createElement("div");
+    document.body.append(mount);
+    view = new EditorView(
+      { mount },
+      {
+        state: EditorState.create({ doc, plugins: [readonlyPlugin] }),
+        nodeViews: nodeViews({ assetUrl: (src) => src }),
+      },
+    );
+    setReadonly(view, true);
+    expect(view.editable).toBe(false);
+
+    const img = view.dom.querySelector<HTMLImageElement>("img")!;
+    const imgSrc = view.dom.querySelector<HTMLElement>(".md-image-src")!;
+    const beforeImg = view.state.doc.child(0).child(0).attrs;
+    const mousedown = new MouseEvent("mousedown", { button: 0, bubbles: false, cancelable: true });
+    img.dispatchEvent(mousedown);
+    expect(mousedown.defaultPrevented).toBe(false);
+    imgSrc.textContent = "![changed](evil.png)";
+    imgSrc.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(view.state.doc.child(0).child(0).attrs).toEqual(beforeImg);
+
+    const langInput = view.dom.querySelector<HTMLElement>(".ty-cm-lang-input")!;
+    langInput.textContent = "python";
+    langInput.dispatchEvent(new Event("input", { bubbles: true }));
+    expect(view.state.doc.child(1).attrs.info).toBe("rust");
   });
 });

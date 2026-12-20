@@ -192,42 +192,142 @@ enum ImportPath {
     Missing,
 }
 
+enum LocalResource {
+    Embedded(String, PathBuf),
+    Blocked,
+    Missing,
+}
+
 fn contained_import_path(url: &str, base_dir: &Path) -> ImportPath {
-    let path_part = url.split(['?', '#']).next().unwrap_or(url);
+    let trimmed = url.trim();
+    let path_part = trimmed.split(['?', '#']).next().unwrap_or(trimmed);
     if path_part.is_empty() {
         return ImportPath::Missing;
     }
+    if path_part.contains('\0')
+        || path_part.starts_with(['/', '\\'])
+        || starts_with_drive_prefix(path_part)
+        || path_part
+            .split(['/', '\\'])
+            .any(|segment| segment == "..")
+    {
+        return ImportPath::Blocked;
+    }
     let rel = Path::new(path_part);
-    if path_part.starts_with(['/', '\\'])
-        || rel.is_absolute()
-        || rel
-            .components()
-            .any(|component| matches!(component, Component::Prefix(_) | Component::RootDir))
+    if rel.is_absolute()
+        || rel.components().any(|component| {
+            matches!(
+                component,
+                Component::Prefix(_) | Component::RootDir | Component::ParentDir
+            )
+        })
+        || is_sensitive_segments(path_part)
+        || is_sensitive_path(rel)
     {
         return ImportPath::Blocked;
     }
 
-    let joined = base_dir.join(rel);
-    let canonical = match fs::canonicalize(&joined) {
-        Ok(canonical) => canonical,
-        Err(_) => {
-            return if rel
-                .components()
-                .any(|component| matches!(component, Component::ParentDir))
-            {
-                ImportPath::Blocked
-            } else {
-                ImportPath::Missing
-            };
-        }
-    };
-    let Ok(base_canonical) = fs::canonicalize(base_dir) else {
+    let Ok(base_canonical) = canonicalize_clean(base_dir) else {
         return ImportPath::Blocked;
     };
-    if !canonical.starts_with(&base_canonical) {
+    let joined = base_dir.join(rel);
+    let canonical = match canonicalize_clean(&joined) {
+        Ok(canonical) => canonical,
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => return ImportPath::Missing,
+        Err(_) => return ImportPath::Blocked,
+    };
+    if !path_starts_with(&canonical, &base_canonical) || is_sensitive_path(&canonical) {
         return ImportPath::Blocked;
     }
     ImportPath::Contained(canonical)
+}
+
+fn canonicalize_clean(path: &Path) -> std::io::Result<PathBuf> {
+    fs::canonicalize(path).map(strip_verbatim_prefix)
+}
+
+fn strip_verbatim_prefix(path: PathBuf) -> PathBuf {
+    #[cfg(windows)]
+    {
+        let text = path.to_string_lossy();
+        if let Some(rest) = text.strip_prefix(r"\\?\")
+            && !rest.starts_with("UNC\\")
+        {
+            return PathBuf::from(rest);
+        }
+    }
+    path
+}
+
+fn path_starts_with(path: &Path, root: &Path) -> bool {
+    if cfg!(windows) {
+        let path = path.to_string_lossy().to_lowercase();
+        let root = root.to_string_lossy().to_lowercase();
+        let root_trimmed = root.trim_end_matches(['\\', '/']);
+        path == root
+            || path.starts_with(&format!("{root_trimmed}\\"))
+            || path.starts_with(&format!("{root_trimmed}/"))
+    } else {
+        path.starts_with(root)
+    }
+}
+
+fn starts_with_drive_prefix(value: &str) -> bool {
+    let bytes = value.as_bytes();
+    bytes.len() >= 2 && bytes[0].is_ascii_alphabetic() && bytes[1] == b':'
+}
+
+fn is_sensitive_segment_list(segments: &[String]) -> bool {
+    for (index, segment) in segments.iter().enumerate() {
+        let lower = segment.to_ascii_lowercase();
+        if matches!(
+            lower.as_str(),
+            ".ssh"
+                | ".gnupg"
+                | ".aws"
+                | ".kube"
+                | ".docker"
+                | ".password-store"
+                | ".credentials"
+                | ".netrc"
+                | ".npmrc"
+                | ".pypirc"
+                | "credentials"
+        ) {
+            return true;
+        }
+        if lower == "gcloud"
+            && index > 0
+            && segments[index - 1].eq_ignore_ascii_case(".config")
+        {
+            return true;
+        }
+        if lower.starts_with("id_rsa")
+            || lower.starts_with("id_ed25519")
+            || lower.starts_with("id_dsa")
+            || lower.starts_with("id_ecdsa")
+        {
+            return true;
+        }
+    }
+    false
+}
+
+fn is_sensitive_segments(raw_path: &str) -> bool {
+    let segments: Vec<String> = raw_path
+        .split(['/', '\\'])
+        .filter(|segment| !segment.is_empty() && *segment != ".")
+        .map(str::to_string)
+        .collect();
+    is_sensitive_segment_list(&segments)
+}
+
+fn is_sensitive_path(path: &Path) -> bool {
+    let segments: Vec<String> = path
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy().to_string())
+        .collect();
+    is_sensitive_segment_list(&segments)
 }
 
 fn process_url(
@@ -236,7 +336,11 @@ fn process_url(
     options: &ExportOptions,
     report: &mut ExportReport,
 ) -> String {
-    if url.is_empty() || url.starts_with('#') || url.starts_with("data:") {
+    let trimmed = url.trim();
+    if trimmed.is_empty()
+        || trimmed.starts_with('#')
+        || trimmed.to_ascii_lowercase().starts_with("data:")
+    {
         return url.to_string();
     }
 
@@ -253,13 +357,20 @@ fn process_url(
 
     if options.resource_mode == ResourceMode::Standalone {
         match local_data_uri(url, base_dir) {
-            Some((data_uri, path)) => {
+            LocalResource::Embedded(data_uri, path) => {
                 report
                     .transformations
                     .push(format!("embedded {} as a data URI", path.display()));
                 return data_uri;
             }
-            None => {
+            LocalResource::Blocked => {
+                report.blocked_resources.push(url.to_string());
+                report
+                    .transformations
+                    .push(format!("blocked local resource {url}"));
+                return String::new();
+            }
+            LocalResource::Missing => {
                 report
                     .transformations
                     .push(format!("missing local resource {url}"));
@@ -296,7 +407,8 @@ fn process_image_tag(
         let Some(url) = attr.value.clone() else {
             return;
         };
-        if url.is_empty() || url.starts_with("data:") {
+        let trimmed = url.trim();
+        if trimmed.is_empty() || trimmed.to_ascii_lowercase().starts_with("data:") {
             return;
         }
 
@@ -309,14 +421,21 @@ fn process_image_tag(
             && let Some(base_dir) = base_dir
         {
             match local_data_uri(&url, base_dir) {
-                Some((data_uri, path)) => {
+                LocalResource::Embedded(data_uri, path) => {
                     report
                         .transformations
                         .push(format!("embedded {} as a data URI", path.display()));
                     attr.value = Some(data_uri);
                     attr.quote = Some('"');
                 }
-                None => {
+                LocalResource::Blocked => {
+                    report.blocked_resources.push(url.clone());
+                    report
+                        .transformations
+                        .push(format!("blocked local image {url}"));
+                    remove_src = true;
+                }
+                LocalResource::Missing => {
                     report
                         .transformations
                         .push(format!("missing local image {url}"));
@@ -332,30 +451,33 @@ fn process_image_tag(
 }
 
 fn is_remote(url: &str) -> bool {
-    let lower = url.to_ascii_lowercase();
+    let decoded = crate::sanitize::decode_html_entities(url);
+    let normalized: String = decoded
+        .trim()
+        .chars()
+        .filter(|ch| !ch.is_ascii_control())
+        .collect();
+    let lower = normalized.trim_start().to_ascii_lowercase();
     lower.starts_with("http://")
         || lower.starts_with("https://")
         || lower.starts_with("//")
         || lower.starts_with("file://")
 }
 
-fn local_data_uri(url: &str, base_dir: &Path) -> Option<(String, PathBuf)> {
-    let path_part = url.split(['?', '#']).next().unwrap_or(url);
-    if path_part.is_empty() {
-        return None;
-    }
-    let candidate = Path::new(path_part);
-    let path = if candidate.is_absolute() {
-        candidate.to_path_buf()
-    } else {
-        base_dir.join(candidate)
+fn local_data_uri(url: &str, base_dir: &Path) -> LocalResource {
+    let canonical = match contained_import_path(url, base_dir) {
+        ImportPath::Contained(path) => path,
+        ImportPath::Blocked => return LocalResource::Blocked,
+        ImportPath::Missing => return LocalResource::Missing,
     };
-    let bytes = fs::read(&path).ok()?;
-    let mime = mime_for(&path);
-    Some((
+    let Ok(bytes) = fs::read(&canonical) else {
+        return LocalResource::Missing;
+    };
+    let mime = mime_for(&canonical);
+    LocalResource::Embedded(
         format!("data:{mime};base64,{}", STANDARD.encode(bytes)),
-        path,
-    ))
+        canonical,
+    )
 }
 
 fn mime_for(path: &Path) -> &'static str {

@@ -15,6 +15,10 @@ use tauri::http::{Request, Response, StatusCode, header};
 use crate::state::{AppState, WindowSession, canonicalize_clean, path_starts_with};
 
 /// Default WebView2 CSP blocking remote `http://` / `https://` hosts.
+///
+/// Mirrors `tauri.conf.json`'s `app.security.csp`, which Tauri 2 applies
+/// globally at startup (WebView2 CSP changes therefore take effect on next
+/// app launch rather than dynamically per window without native COM hooks).
 pub const DEFAULT_CSP: &str = "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob:; font-src 'self' http://jotter-theme.localhost data:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -36,7 +40,11 @@ impl fmt::Display for ProtocolError {
 
 impl std::error::Error for ProtocolError {}
 
-/// Return the CSP string matching the user's `allow_remote` setting.
+/// Return the target CSP string matching `allow_remote`.
+///
+/// Tauri 2 reads `app.security.csp` from `tauri.conf.json` once at startup,
+/// so this helper is currently used as the canonical policy specification
+/// rather than mutating a live WebView2 instance.
 pub fn build_csp(allow_remote: bool) -> String {
     if allow_remote {
         "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' http://jotter-theme.localhost https: http:; img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob: https: http:; font-src 'self' http://jotter-theme.localhost data: https: http:; frame-src 'self' data: blob: about:; connect-src 'self' ipc: http://ipc.localhost https: http:".to_string()

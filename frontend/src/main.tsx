@@ -13,6 +13,7 @@ import type { EditorView } from "prosemirror-view";
 import { render } from "solid-js/web";
 import type { CodeMirrorEditor } from "./cm";
 import { App } from "./chrome/App";
+import { createCloseHandlers } from "./chrome/CloseDialog";
 import { Search, type SearchStatus, type SearchTarget } from "./chrome/search";
 import { createSourceEditor, type SourceHandle } from "./chrome/source";
 import { countDoc, countText, outlineOf, setUi, ui } from "./chrome/store";
@@ -34,8 +35,10 @@ import {
 import {
   activeThemeName,
   connect,
+  type DocumentSnapshot,
   type ExportMenuPayload,
   report,
+  resolveAssetUrl,
   type ThemeManifest,
   type ViewTogglePayload,
   type WindowFlags,
@@ -245,6 +248,10 @@ async function start() {
     diagram: createDiagramPanel,
   });
   let currentFlags: WindowFlags = { ...docSnapshot.flags };
+  let globalShowStatusBar = settings.showStatusBar;
+  let windowLabel = docSnapshot.label;
+  let allowRemote = docSnapshot.allowRemote;
+  document.body.dataset.allowRemote = String(allowRemote);
 
   const initialParsed = parseMarkdown(docSnapshot.source);
   const initialPmDoc = PMNode.fromJSON(schema, initialParsed.doc);
@@ -270,7 +277,7 @@ async function start() {
       sourceMode: flags.sourceMode,
       focusMode: flags.focusMode,
       typewriterMode: flags.typewriterMode,
-      showStatusBar: flags.showStatusBar,
+      showStatusBar: flags.showStatusBar && globalShowStatusBar,
     });
     editor?.toggleFocus(flags.focusMode);
     editor?.toggleTypewriter(flags.typewriterMode);
@@ -320,14 +327,25 @@ async function start() {
       setMathOptions({ autoNumber: next.autoNumberMath });
       refreshMathBlocks();
     }
-    setUi("showStatusBar", next.showStatusBar && currentFlags.showStatusBar);
+    globalShowStatusBar = next.showStatusBar;
+    allowRemote = next.allowRemote;
+    document.body.dataset.allowRemote = String(allowRemote);
+    setUi("showStatusBar", globalShowStatusBar && currentFlags.showStatusBar);
+  });
+
+  backend.onRemotePolicyChanged((nextAllowRemote) => {
+    allowRemote = nextAllowRemote;
+    document.body.dataset.allowRemote = String(allowRemote);
   });
 
   backend.onWindowFlagsChanged((flags) => {
     applyFlagsToUiAndEditor(flags);
   });
 
-  backend.onDocumentOpened((nextDoc) => {
+  const applyOpenedDocument = (nextDoc: DocumentSnapshot) => {
+    windowLabel = nextDoc.label;
+    allowRemote = nextDoc.allowRemote;
+    document.body.dataset.allowRemote = String(allowRemote);
     setFlavor(nextDoc.flavor);
     editor?.loadDoc(nextDoc.source, nextDoc.version);
     if (source?.active) void source.reload().catch(report);
@@ -343,7 +361,9 @@ async function start() {
       setUi("theme", id);
       refreshDiagrams();
     }, report);
-  });
+  };
+
+  backend.onDocumentOpened(applyOpenedDocument);
 
   const save = async (saveAs: boolean) => {
     if (source?.active) await source.flush();
@@ -354,6 +374,13 @@ async function start() {
       setUi({ path: res.path, dirty: false });
     }
   };
+
+  const closeHandlers = createCloseHandlers(
+    backend,
+    () => save(false),
+    () => ui.dirty,
+  );
+  backend.onCloseRequested(() => closeHandlers.onCloseRequested());
 
   backend.onMenuEvent((event, payload) => {
     if (event === "menu:file:new") {
@@ -368,11 +395,8 @@ async function start() {
       void backend
         .openFileDialog()
         .then((outcome) => {
-          if (outcome?.document) {
-            setFlavor(outcome.document.flavor);
-            editor?.loadDoc(outcome.document.source, outcome.document.version);
-            setUi({ path: outcome.document.path, dirty: outcome.document.dirty, docSeq: ui.docSeq + 1 });
-            if (editor) updateChromeFromEditor(editor.view);
+          if (outcome?.action === "loaded" && outcome.document) {
+            applyOpenedDocument(outcome.document);
           }
         }, report);
     } else if (event === "menu:file:open-folder") {
@@ -466,11 +490,8 @@ async function start() {
           void backend
             .openPath(path)
             .then((outcome) => {
-              if (outcome.document) {
-                setFlavor(outcome.document.flavor);
-                editor?.loadDoc(outcome.document.source, outcome.document.version);
-                setUi({ path: outcome.document.path, dirty: outcome.document.dirty, docSeq: ui.docSeq + 1 });
-                if (editor) updateChromeFromEditor(editor.view);
+              if (outcome?.action === "loaded" && outcome.document) {
+                applyOpenedDocument(outcome.document);
               }
             }, report);
         }}
@@ -493,7 +514,7 @@ async function start() {
             focusMode: currentFlags.focusMode,
             typewriterMode: currentFlags.typewriterMode,
             readOnly: currentFlags.readOnly,
-            assetUrl: (src) => src,
+            assetUrl: (src) => resolveAssetUrl(src, windowLabel),
             onChange: (view) => {
               updateChromeFromEditor(view);
               search.refresh();
@@ -528,6 +549,9 @@ async function start() {
           insertTable(cols, Math.max(1, rows - 1))(editor.view.state, editor.view.dispatch, editor.view);
           editor.view.focus();
         }}
+        onCloseSave={() => closeHandlers.handleSave()}
+        onCloseDiscard={() => closeHandlers.handleDiscard()}
+        onCloseCancel={() => closeHandlers.handleCancel()}
       />
     ),
     document.body,

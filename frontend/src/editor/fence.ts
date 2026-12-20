@@ -78,9 +78,18 @@ export class FenceView implements NodeView {
     tooltip.contentEditable = "false";
     this.input = document.createElement("span");
     this.input.className = "ty-input ty-cm-lang-input";
-    this.input.contentEditable = "plaintext-only";
+    this.input.contentEditable = this.view.editable ? "plaintext-only" : "false";
     this.input.setAttribute("placeholder", "Enter language");
     this.input.spellcheck = false;
+    this.input.addEventListener("beforeinput", (e) => {
+      if (!this.view.editable) e.preventDefault();
+    });
+    this.input.addEventListener("focus", () => {
+      if (!this.view.editable) {
+        this.input.contentEditable = "false";
+        this.input.blur();
+      }
+    });
     this.input.addEventListener("input", () => this.setInfo(this.input.textContent ?? ""));
     this.input.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === "Escape" || e.key === "ArrowUp") {
@@ -100,6 +109,7 @@ export class FenceView implements NodeView {
   }
 
   private render(): void {
+    this.input.contentEditable = this.view.editable ? "plaintext-only" : "false";
     const lang = langOf(this.node);
     this.dom.setAttribute("lang", lang);
     this.cm.setAttribute("lang", lang);
@@ -124,6 +134,7 @@ export class FenceView implements NodeView {
   }
 
   private setInfo(info: string): void {
+    if (!this.view.editable) return;
     const pos = this.getPos();
     if (pos === undefined) return;
     this.view.dispatch(this.view.state.tr.setNodeAttribute(pos, "info", info.trim()));

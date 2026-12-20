@@ -302,10 +302,19 @@ class ImageView implements NodeView {
     this.dom.contentEditable = "false";
     this.source = document.createElement("span");
     this.source.className = "md-meta md-image-src";
-    this.source.contentEditable = "plaintext-only";
+    this.source.contentEditable = this.view.editable ? "plaintext-only" : "false";
     this.source.spellcheck = false;
     this.img = document.createElement("img");
     this.dom.append(this.source, this.img);
+    this.source.addEventListener("beforeinput", (e) => {
+      if (!this.view.editable) e.preventDefault();
+    });
+    this.source.addEventListener("focus", () => {
+      if (!this.view.editable) {
+        this.source.contentEditable = "false";
+        this.source.blur();
+      }
+    });
     this.source.addEventListener("input", () => this.write());
     this.source.addEventListener("keydown", (e) => this.keydown(e));
     this.img.addEventListener("mousedown", (e) => this.select(e));
@@ -321,6 +330,7 @@ class ImageView implements NodeView {
   }
 
   private sync(): void {
+    this.source.contentEditable = this.view.editable ? "plaintext-only" : "false";
     const attrs = this.attrs();
     if (document.activeElement !== this.source) this.source.textContent = imageMarkdown(attrs);
     const url = attrs.src ? this.ctx.assetUrl(attrs.src) : "";
@@ -342,6 +352,7 @@ class ImageView implements NodeView {
   }
 
   private write(): void {
+    if (!this.view.editable) return;
     const next = parseImageMarkdown(this.source.textContent ?? "");
     const pos = this.getPos();
     if (!next || pos === undefined) return;
@@ -352,7 +363,7 @@ class ImageView implements NodeView {
   }
 
   private select(e: MouseEvent): void {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || !this.view.editable) return;
     const pos = this.getPos();
     if (pos === undefined) return;
     e.preventDefault();
@@ -361,7 +372,7 @@ class ImageView implements NodeView {
   }
 
   private focusSource(): void {
-    if (document.activeElement === this.source) return;
+    if (!this.view.editable || document.activeElement === this.source) return;
     this.source.focus();
     const text = this.source.firstChild;
     const range = document.createRange();
@@ -402,9 +413,11 @@ class ImageView implements NodeView {
   }
 
   selectNode(): void {
+    this.source.contentEditable = this.view.editable ? "plaintext-only" : "false";
     this.dom.classList.add("md-expand");
+    if (!this.view.editable) return;
     requestAnimationFrame(() => {
-      if (this.dom.classList.contains("md-expand")) this.focusSource();
+      if (this.view.editable && this.dom.classList.contains("md-expand")) this.focusSource();
     });
   }
 

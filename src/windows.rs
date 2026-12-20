@@ -9,7 +9,29 @@ use tauri::webview::WebviewWindowBuilder;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindow, WindowEvent};
 
 use crate::menu::{self, MenuRegistry};
-use crate::state::{AppState, WindowSession, lock};
+use crate::state::{AppState, WindowSession, canonicalize_clean, lock, strip_verbatim_prefix};
+
+pub const BUNDLED_LIGHT_CSS: &str = include_str!("../frontend/public/themes/jotter-light.css");
+pub const BUNDLED_DARK_CSS: &str = include_str!("../frontend/public/themes/jotter-dark.css");
+
+/// Construct a [`ThemeBundle`] from the bundled clean-room default theme CSS.
+pub fn bundled_theme_bundle(name: &str) -> jotter_theme_service::ThemeBundle {
+    let (resolved, css) = if name == "jotter-dark" {
+        ("jotter-dark", BUNDLED_DARK_CSS)
+    } else {
+        ("jotter-light", BUNDLED_LIGHT_CSS)
+    };
+    jotter_theme_service::ThemeBundle {
+        name: resolved.to_string(),
+        entries: vec![jotter_theme_service::CssEntry {
+            role: CssRole::Theme,
+            path: None,
+            css: css.to_string(),
+        }],
+        resources: Vec::new(),
+        blocked: Vec::new(),
+    }
+}
 
 /// Theme stylesheet manifest served to the frontend without rewriting CSS bytes.
 #[derive(Debug, Clone, Serialize)]
@@ -359,14 +381,19 @@ pub fn list_theme_infos(state: &AppState) -> Result<Vec<jotter_theme_service::Th
     }
 }
 
-fn theme_file_url(themes_dir: &Path, path: &Path) -> String {
-    let rel: PathBuf = path
-        .strip_prefix(themes_dir)
+pub fn theme_file_url(themes_dir: &Path, path: &Path) -> String {
+    let clean_themes =
+        canonicalize_clean(themes_dir).unwrap_or_else(|_| strip_verbatim_prefix(themes_dir.to_path_buf()));
+    let clean_path =
+        canonicalize_clean(path).unwrap_or_else(|_| strip_verbatim_prefix(path.to_path_buf()));
+    let rel: PathBuf = clean_path
+        .strip_prefix(&clean_themes)
         .map(Path::to_path_buf)
         .unwrap_or_else(|_| {
-            path.file_name()
+            clean_path
+                .file_name()
                 .map(PathBuf::from)
-                .unwrap_or_else(|| path.to_path_buf())
+                .unwrap_or_else(|| clean_path.to_path_buf())
         });
     let encoded: Vec<String> = rel
         .components()

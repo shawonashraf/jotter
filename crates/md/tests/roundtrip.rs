@@ -351,6 +351,16 @@ fn crlf_spans_exclude_carriage_returns() {
 }
 
 #[test]
+fn bare_cr_separates_multi_block_spans() {
+    let src = "First\r\rSecond\r";
+    assert_spans(src);
+    let parsed = parse(src);
+    assert_eq!(parsed.blocks.len(), 2, "{:?}", parsed.blocks);
+    assert_eq!(&src[parsed.blocks[0].clone()], "First");
+    assert_eq!(&src[parsed.blocks[1].clone()], "Second");
+}
+
+#[test]
 fn edge_cases_round_trip() {
     for src in [
         "**foo**bar",

@@ -74,6 +74,7 @@ export const [ui, setUi] = createStore({
   dirty: false,
   quickOpen: false,
   tableDialog: false,
+  closeDialog: false,
   docSeq: 0,
   libraryVersion: 0,
   outlineFilter: "",
