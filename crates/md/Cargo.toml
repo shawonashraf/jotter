@@ -12,7 +12,7 @@ crate-type = ["rlib", "cdylib"]
 wasm = ["dep:wasm-bindgen"]
 
 [dependencies]
-comrak = { version = "0.59", default-features = false }
+comrak.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 unicode-width.workspace = true

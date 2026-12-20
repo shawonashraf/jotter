@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -12,6 +13,18 @@ pub(crate) fn process_css(
     base_dir: &Path,
     options: &ExportOptions,
     report: &mut ExportReport,
+) -> String {
+    let mut imports = HashSet::new();
+    process_css_inner(css, base_dir, options, report, 0, &mut imports)
+}
+
+fn process_css_inner(
+    css: &str,
+    base_dir: &Path,
+    options: &ExportOptions,
+    report: &mut ExportReport,
+    depth: usize,
+    imports: &mut HashSet<PathBuf>,
 ) -> String {
     let mut out = String::with_capacity(css.len());
     let lower = css.to_ascii_lowercase();
@@ -46,17 +59,21 @@ pub(crate) fn process_css(
         out.push_str(&replacement);
         out.push_str(quote);
         out.push_str(trailing);
+        out.push(')');
         index = close + 1;
     }
     out.push_str(&css[index..]);
 
-    process_quoted_imports(&out, options, report)
+    process_quoted_imports(&out, base_dir, options, report, depth, imports)
 }
 
 fn process_quoted_imports(
     css: &str,
+    base_dir: &Path,
     options: &ExportOptions,
     report: &mut ExportReport,
+    depth: usize,
+    imports: &mut HashSet<PathBuf>,
 ) -> String {
     let lower = css.to_ascii_lowercase();
     let mut out = String::with_capacity(css.len());
@@ -77,16 +94,52 @@ fn process_quoted_imports(
             if let Some(relative_end) = css[url_start..].find(delimiter as char) {
                 let url_end = url_start + relative_end;
                 let url = &css[url_start..url_end];
-                out.push(delimiter as char);
                 if is_remote(url) {
+                    out.push(delimiter as char);
                     report.blocked_resources.push(url.to_string());
                     if options.allow_remote {
                         out.push_str(url);
                     }
+                    out.push(delimiter as char);
+                } else if options.resource_mode == ResourceMode::Standalone && depth < 8 {
+                    let path_part = url.split(['?', '#']).next().unwrap_or(url);
+                    let path = base_dir.join(path_part);
+                    let canonical = fs::canonicalize(&path).unwrap_or(path.clone());
+                    if imports.contains(&canonical) {
+                        report
+                            .transformations
+                            .push(format!("skipped recursive CSS import {url}"));
+                        out.push(delimiter as char);
+                        out.push_str(url);
+                        out.push(delimiter as char);
+                    } else if let Ok(imported) = fs::read_to_string(&path) {
+                        imports.insert(canonical.clone());
+                        let imported_base = path.parent().unwrap_or(base_dir);
+                        out.push_str(&process_css_inner(
+                            &imported,
+                            imported_base,
+                            options,
+                            report,
+                            depth + 1,
+                            imports,
+                        ));
+                        imports.remove(&canonical);
+                        report
+                            .transformations
+                            .push(format!("inlined local CSS import {url}"));
+                    } else {
+                        report
+                            .transformations
+                            .push(format!("missing local CSS import {url}"));
+                        out.push(delimiter as char);
+                        out.push_str(url);
+                        out.push(delimiter as char);
+                    }
                 } else {
+                    out.push(delimiter as char);
                     out.push_str(url);
+                    out.push(delimiter as char);
                 }
-                out.push(delimiter as char);
                 index = url_end + 1;
                 continue;
             }

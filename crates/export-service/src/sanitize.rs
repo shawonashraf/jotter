@@ -68,8 +68,18 @@ fn remove_tag_blocks(html: &str, tag: &str) -> (String, usize) {
         }
 
         out.push_str(&html[index..start]);
-        if let Some(close_relative) = lower[after_open..].find(&close_pattern) {
-            index = after_open + close_relative + close_pattern.len();
+        if let Some(tag_end) = crate::html::find_tag_end(html, start) {
+            let opening_inner = html[after_open..tag_end].trim_end();
+            if opening_inner.ends_with('/') {
+                index = tag_end + 1;
+                count += 1;
+                continue;
+            }
+            if let Some(close_relative) = lower[tag_end + 1..].find(&close_pattern) {
+                index = tag_end + 1 + close_relative + close_pattern.len();
+            } else {
+                index = html.len();
+            }
         } else {
             index = html.len();
         }

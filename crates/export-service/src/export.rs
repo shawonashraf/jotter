@@ -1,14 +1,17 @@
 use std::collections::HashSet;
 use std::path::Path;
 
-use comrak::{markdown_to_html, Options};
-use jotter_document_core::{BlockKind, Document};
+use comrak::{Arena, parse_document};
+use jotter_document_core::Document;
 use jotter_theme_service::ThemeBundle;
 
 use crate::error::ExportError;
+use crate::extensions;
 use crate::options::{ExportOptions, ExportReport};
+use crate::render::{BinaryExportOutput, ImageOptions, PdfOptions};
 use crate::resources;
 use crate::sanitize;
+use crate::svg::{ExportAssets, NoopSvgRenderer, StaticSvgRenderer};
 use crate::yaml;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -17,14 +20,77 @@ pub struct ExportOutput {
     pub report: ExportReport,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ThemeStylesheet {
+    pub css: String,
+    pub report: ExportReport,
+}
+
 /// Renders a dedicated export document from canonical Markdown.
 pub struct ExportService;
 
 impl ExportService {
+    pub fn theme_stylesheet(theme: &ThemeBundle, options: &ExportOptions) -> ThemeStylesheet {
+        let mut report = ExportReport::default();
+        let css = build_styles(theme, options, &mut report);
+        ThemeStylesheet { css, report }
+    }
+
+    pub fn collect_renderables(document: &Document, _options: &ExportOptions) -> ExportAssets {
+        extensions::collect_renderables(document.as_str())
+    }
+
+    pub fn export_pdf(
+        document: &Document,
+        theme: Option<&ThemeBundle>,
+        options: &ExportOptions,
+        pdf_options: &PdfOptions,
+    ) -> Result<BinaryExportOutput, ExportError> {
+        Self::export_pdf_with_renderer(document, theme, options, pdf_options, &NoopSvgRenderer)
+    }
+
+    pub fn export_pdf_with_renderer(
+        document: &Document,
+        theme: Option<&ThemeBundle>,
+        options: &ExportOptions,
+        pdf_options: &PdfOptions,
+        renderer: &dyn StaticSvgRenderer,
+    ) -> Result<BinaryExportOutput, ExportError> {
+        crate::render::export_pdf(document, theme, options, pdf_options, renderer)
+    }
+
+    pub fn export_png(
+        document: &Document,
+        theme: Option<&ThemeBundle>,
+        options: &ExportOptions,
+        image_options: &ImageOptions,
+    ) -> Result<BinaryExportOutput, ExportError> {
+        Self::export_png_with_renderer(document, theme, options, image_options, &NoopSvgRenderer)
+    }
+
+    pub fn export_png_with_renderer(
+        document: &Document,
+        theme: Option<&ThemeBundle>,
+        options: &ExportOptions,
+        image_options: &ImageOptions,
+        renderer: &dyn StaticSvgRenderer,
+    ) -> Result<BinaryExportOutput, ExportError> {
+        crate::render::export_png(document, theme, options, image_options, renderer)
+    }
+
     pub fn export_html(
         document: &Document,
         theme: Option<&ThemeBundle>,
         options: &ExportOptions,
+    ) -> Result<ExportOutput, ExportError> {
+        Self::export_html_with_renderer(document, theme, options, &NoopSvgRenderer)
+    }
+
+    pub fn export_html_with_renderer(
+        document: &Document,
+        theme: Option<&ThemeBundle>,
+        options: &ExportOptions,
+        renderer: &dyn StaticSvgRenderer,
     ) -> Result<ExportOutput, ExportError> {
         let mut report = ExportReport::default();
         let yaml_settings = yaml::read_export_settings(document, options.allow_yaml_export_settings);
@@ -36,23 +102,23 @@ impl ExportService {
             }
         }
 
-        let mut markdown = document.as_str().to_string();
-        if let Some(range) = yaml::front_matter_range(document) {
-            markdown.replace_range(range, "");
-        }
-
-        let mut comrak_options = Options::default();
-        comrak_options.extension.table = true;
-        comrak_options.extension.tasklist = true;
-        comrak_options.extension.footnotes = true;
-        comrak_options.extension.strikethrough = true;
-        comrak_options.extension.autolink = true;
-        comrak_options.extension.math_dollars = true;
-        comrak_options.extension.math_code = true;
-        comrak_options.extension.front_matter_delimiter = Some("---".to_string());
-        comrak_options.render.unsafe_ = true;
-
-        let rendered = markdown_to_html(&markdown, &comrak_options);
+        let comrak_opts = extensions::comrak_options();
+        let arena = Arena::new();
+        let root = parse_document(&arena, document.as_str(), &comrak_opts);
+        let headings = extensions::collect_headings(root);
+        let rendered = extensions::render_ast(
+            root,
+            &comrak_opts,
+            &headings,
+            options.compatibility_dom,
+            renderer,
+            &mut report,
+        )?;
+        let rendered = if options.compatibility_dom {
+            extensions::apply_compatibility(&rendered)
+        } else {
+            rendered
+        };
         let (cleaned, mut transformations) = sanitize::sanitize(&rendered);
         report.transformations.append(&mut transformations);
         let content = resources::process_html(&cleaned, options, &mut report);
@@ -68,7 +134,7 @@ impl ExportService {
         let title = options
             .title
             .clone()
-            .or_else(|| first_heading_text(document))
+            .or_else(|| extensions::first_heading_text(root))
             .unwrap_or_else(|| "jotter export".to_string());
 
         let header = yaml_settings
@@ -108,6 +174,16 @@ impl ExportService {
     }
 }
 
+pub(crate) fn binary_export_html(
+    document: &Document,
+    theme: Option<&ThemeBundle>,
+    options: &ExportOptions,
+    renderer: &dyn StaticSvgRenderer,
+) -> Result<(String, ExportReport), ExportError> {
+    let output = ExportService::export_html_with_renderer(document, theme, options, renderer)?;
+    Ok((output.html, output.report))
+}
+
 fn build_styles(
     theme: &ThemeBundle,
     options: &ExportOptions,
@@ -129,20 +205,6 @@ fn build_styles(
         }
     }
     styles
-}
-
-fn first_heading_text(document: &Document) -> Option<String> {
-    let block = document.blocks().iter().find(|block| {
-        matches!(block.kind(), BlockKind::Heading { level: 1, .. })
-    })?;
-    let span = block.content_span();
-    document
-        .as_str()
-        .get(span)?
-        .lines()
-        .next()
-        .map(|line| line.trim().to_string())
-        .filter(|line| !line.is_empty())
 }
 
 fn escape_html(value: &str) -> String {

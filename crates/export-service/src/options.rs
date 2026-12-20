@@ -16,6 +16,8 @@ pub struct ExportOptions {
     pub allow_yaml_export_settings: bool,
     pub base_dir: Option<PathBuf>,
     pub title: Option<String>,
+    /// Add Typora 1 compatibility classes and stable heading anchors.
+    pub compatibility_dom: bool,
 }
 
 impl Default for ExportOptions {
@@ -27,6 +29,7 @@ impl Default for ExportOptions {
             allow_yaml_export_settings: false,
             base_dir: None,
             title: None,
+            compatibility_dom: false,
         }
     }
 }

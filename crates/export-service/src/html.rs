@@ -195,8 +195,13 @@ pub(crate) fn map_tags(html: &str, mut transform: impl FnMut(&mut Tag)) -> Strin
         {
             let raw = &html[index..=end];
             if let Some(mut tag) = parse_tag(raw) {
+                let original = tag.clone();
                 transform(&mut tag);
-                out.push_str(&render_tag(&tag));
+                if tag == original {
+                    out.push_str(raw);
+                } else {
+                    out.push_str(&render_tag(&tag));
+                }
             } else {
                 out.push_str(raw);
             }

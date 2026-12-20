@@ -123,6 +123,40 @@ fn standalone_export_embeds_local_images_and_fonts() {
 }
 
 #[test]
+fn standalone_export_inlines_local_css_imports_without_rewriting_theme_files() {
+    let temp = tempfile::tempdir().unwrap();
+    let base = temp.path();
+    fs::create_dir(base.join("night")).unwrap();
+    fs::write(
+        base.join("night/colors.css"),
+        "#write { color: rgb(4, 5, 6); }\n",
+    )
+    .unwrap();
+    let theme = theme(base, "@import \"night/colors.css\";\n#write { background: white; }\n");
+    let original = fs::read_to_string(base.join("GitHub.css")).unwrap();
+    let document = Document::from_utf8("# Themed\n");
+    let options = ExportOptions {
+        resource_mode: ResourceMode::Standalone,
+        base_dir: Some(base.to_path_buf()),
+        ..ExportOptions::default()
+    };
+
+    let output = ExportService::export_html(&document, Some(&theme), &options).unwrap();
+
+    assert!(output.html.contains("rgb(4, 5, 6)"));
+    assert!(output
+        .report
+        .transformations
+        .iter()
+        .any(|entry| entry.contains("colors.css")));
+    assert_eq!(
+        fs::read_to_string(base.join("GitHub.css")).unwrap(),
+        original,
+        "the theme file itself must never be rewritten"
+    );
+}
+
+#[test]
 fn remote_resources_are_blocked_by_default_in_standalone_export() {
     let temp = tempfile::tempdir().unwrap();
     let theme = theme(
@@ -226,4 +260,32 @@ fn structures_render_through_the_dedicated_export_document() {
     assert!(structures_output.html.contains("type=\"checkbox\""));
     assert!(extended_output.html.contains("footnote"));
     assert!(extended_output.html.contains("math"));
+}
+
+#[test]
+fn yaml_export_settings_disabled_by_default_and_honored_when_opted_in() {
+    let document = Document::from_utf8(
+        "---\ntitle: Spec\nexport:\n  header: Nested header\n  footer: Nested footer\n---\n\n# Body\n",
+    );
+
+    let default_output =
+        ExportService::export_html(&document, None, &ExportOptions::default()).unwrap();
+    assert!(!default_output.html.contains("Nested header"));
+    assert!(!default_output.html.contains("Nested footer"));
+    assert!(
+        default_output
+            .report
+            .ignored_yaml_settings
+            .iter()
+            .any(|key| key.starts_with("export"))
+    );
+
+    let opted_in = ExportOptions {
+        allow_yaml_export_settings: true,
+        ..ExportOptions::default()
+    };
+    let opted_in_output = ExportService::export_html(&document, None, &opted_in).unwrap();
+    assert!(opted_in_output.html.contains("<header>Nested header</header>"));
+    assert!(opted_in_output.html.contains("<footer>Nested footer</footer>"));
+    assert!(opted_in_output.report.ignored_yaml_settings.is_empty());
 }

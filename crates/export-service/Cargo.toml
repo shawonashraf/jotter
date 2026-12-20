@@ -10,13 +10,22 @@ description = "Dedicated clean HTML export for jotter"
 name = "jotter_export_service"
 path = "src/lib.rs"
 
+[features]
+default = []
+pandoc = []
+
 [dependencies]
 jotter-document-core = { path = "../document-core" }
+jotter-md = { path = "../md" }
 jotter-theme-service = { path = "../theme-service" }
 comrak.workspace = true
+emojis = "0.6"
 serde.workspace = true
 base64.workspace = true
 thiserror.workspace = true
+serde_json.workspace = true
+tempfile = "3"
 
 [dev-dependencies]
-tempfile = "3"
+lopdf = "0.34"
+sha2.workspace = true
