@@ -765,5 +765,10 @@ fn open_recent_index(app: &AppHandle, index: usize) {
         return;
     };
     let state = app.state::<AppState>();
-    let _ = commands::open_path_for_window(app, state.inner(), &target, &path, true);
+    if let Ok(outcome) = commands::open_path_for_window(app, state.inner(), &target, &path, true)
+        && outcome.action == "loaded"
+        && let Some(document) = outcome.document
+    {
+        emit(app, &outcome.label, "document-opened", document);
+    }
 }

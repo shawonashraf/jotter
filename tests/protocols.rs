@@ -2,10 +2,13 @@ use std::collections::HashMap;
 use std::fs;
 
 use jotter::protocols::{
-    ProtocolError, mime_type_for_path, resolve_asset_request, resolve_theme_request,
+    ProtocolError, asset_protocol_response, mime_type_for_path, resolve_asset_request,
+    resolve_theme_request,
 };
-use jotter::state::{WindowFlags, WindowSession};
+use jotter::settings::Settings;
+use jotter::state::{AppState, WindowFlags, WindowSession};
 use jotter_document_core::Document;
+use tauri::http::{Request, StatusCode};
 
 #[test]
 fn theme_protocol_serves_exact_bytes_and_blocks_traversal() {
@@ -175,4 +178,72 @@ fn mime_types_match_common_theme_and_asset_extensions() {
         mime_type_for_path("a.bin".as_ref()),
         "application/octet-stream"
     );
+}
+
+#[test]
+fn asset_protocol_response_rejects_mismatched_caller_label() {
+    let temp = tempfile::tempdir().unwrap();
+    let dir_a = temp.path().join("dir_a");
+    let dir_b = temp.path().join("dir_b");
+    fs::create_dir_all(&dir_a).unwrap();
+    fs::create_dir_all(&dir_b).unwrap();
+
+    let doc_a = dir_a.join("a.md");
+    let doc_b = dir_b.join("b.md");
+    fs::write(&doc_a, "# A\n").unwrap();
+    fs::write(&doc_b, "# B\n").unwrap();
+    fs::write(dir_a.join("img.png"), b"png-a").unwrap();
+    fs::write(dir_b.join("img.png"), b"png-b").unwrap();
+
+    let state = AppState::new(temp.path().to_path_buf(), Settings::default(), None, false);
+    {
+        let mut sessions = state.sessions.lock().unwrap();
+        sessions.insert(
+            "main".to_string(),
+            WindowSession {
+                label: "main".to_string(),
+                path: Some(doc_a),
+                document: Document::from_utf8("# A\n"),
+                stamp: None,
+                workspace_root: None,
+                flags: WindowFlags::default(),
+            },
+        );
+        sessions.insert(
+            "doc-2".to_string(),
+            WindowSession {
+                label: "doc-2".to_string(),
+                path: Some(doc_b),
+                document: Document::from_utf8("# B\n"),
+                stamp: None,
+                workspace_root: None,
+                flags: WindowFlags::default(),
+            },
+        );
+    }
+
+    let req_doc2 = Request::builder()
+        .uri("http://jotter-asset.localhost/doc-2/img.png")
+        .body(Vec::new())
+        .unwrap();
+    let spoofed = asset_protocol_response(&state, "main", &req_doc2);
+    assert_eq!(spoofed.status(), StatusCode::FORBIDDEN);
+
+    let legit_b = asset_protocol_response(&state, "doc-2", &req_doc2);
+    assert_eq!(legit_b.status(), StatusCode::OK);
+    assert_eq!(legit_b.body(), b"png-b");
+
+    let req_main = Request::builder()
+        .uri("http://jotter-asset.localhost/main/img.png")
+        .body(Vec::new())
+        .unwrap();
+    let spoofed_main = asset_protocol_response(&state, "doc-2", &req_main);
+    assert_eq!(spoofed_main.status(), StatusCode::FORBIDDEN);
+
+    let legit_a = asset_protocol_response(&state, "main", &req_main);
+    assert_eq!(legit_a.status(), StatusCode::OK);
+    assert_eq!(legit_a.body(), b"png-a");
+
+    let empty_caller = asset_protocol_response(&state, "", &req_main);
+    assert_eq!(empty_caller.status(), StatusCode::FORBIDDEN);
 }

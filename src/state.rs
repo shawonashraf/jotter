@@ -97,6 +97,7 @@ pub struct AppState {
     pub ipc: Mutex<IpcRouter>,
     pub settings: Mutex<Settings>,
     pub settings_path: Mutex<Option<PathBuf>>,
+    default_themes_dir: PathBuf,
     pub themes_dir: Mutex<PathBuf>,
     pub theme: Mutex<Option<ThemeBundle>>,
     pub system_dark: Mutex<bool>,
@@ -126,6 +127,7 @@ impl AppState {
             ipc: Mutex::new(IpcRouter::new(Vec::new())),
             settings: Mutex::new(settings),
             settings_path: Mutex::new(settings_path),
+            default_themes_dir: themes_dir.clone(),
             themes_dir: Mutex::new(themes_dir),
             theme: Mutex::new(None),
             system_dark: Mutex::new(system_dark),
@@ -136,6 +138,38 @@ impl AppState {
             pending_exit: AtomicBool::new(false),
             next_window_id: AtomicU64::new(2),
         }
+    }
+
+    /// Override the fallback themes directory used when `settings.themes_dir` is cleared.
+    pub fn with_default_themes_dir(mut self, default_themes_dir: PathBuf) -> Self {
+        self.default_themes_dir = default_themes_dir;
+        self
+    }
+
+    pub fn default_themes_dir(&self) -> &Path {
+        &self.default_themes_dir
+    }
+
+    /// Clear a pending `File → Exit` sequence (for example when the user cancels a close prompt).
+    pub fn clear_pending_exit(&self) {
+        self.pending_exit.store(false, Ordering::Relaxed);
+    }
+
+    /// Persist `settings` atomically before updating in-memory state and `themes_dir`.
+    pub fn apply_settings_update(&self, settings: Settings) -> Result<Settings, String> {
+        let next_themes_dir = settings
+            .themes_dir
+            .as_deref()
+            .filter(|dir| !dir.is_empty())
+            .map(PathBuf::from)
+            .unwrap_or_else(|| self.default_themes_dir.clone());
+        let settings_path = lock(&self.settings_path)?.clone();
+        if let Some(path) = settings_path {
+            SettingsFile::save(&path, &settings)?;
+        }
+        *lock(&self.settings)? = settings.clone();
+        *lock(&self.themes_dir)? = next_themes_dir;
+        Ok(settings)
     }
 
     /// Allocate a unique document window label (`doc-2`, `doc-3`, ...).

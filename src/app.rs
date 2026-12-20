@@ -30,7 +30,7 @@ pub fn run() {
                     .body(b"starting".to_vec())
                     .expect("static HTTP error response is valid");
             };
-            protocols::asset_protocol_response(state.inner(), &request)
+            protocols::asset_protocol_response(state.inner(), ctx.webview_label(), &request)
         })
         .setup(|app| {
             let config_dir = std::env::var_os("JOTTER_CONFIG_DIR")
@@ -44,9 +44,8 @@ pub fn run() {
                 .and_then(|path| SettingsFile::load(path).ok())
                 .unwrap_or_default();
 
-            let themes_dir = std::env::var_os("JOTTER_THEMES_DIR")
+            let default_themes_dir = std::env::var_os("JOTTER_THEMES_DIR")
                 .map(PathBuf::from)
-                .or_else(|| settings.themes_dir.as_ref().filter(|d| !d.is_empty()).map(PathBuf::from))
                 .or_else(|| {
                     app.path()
                         .app_config_dir()
@@ -54,13 +53,20 @@ pub fn run() {
                         .map(|dir| dir.join("themes"))
                 })
                 .unwrap_or_else(|| PathBuf::from("themes"));
+            let themes_dir = settings
+                .themes_dir
+                .as_deref()
+                .filter(|dir| !dir.is_empty())
+                .map(PathBuf::from)
+                .unwrap_or_else(|| default_themes_dir.clone());
 
             let system_dark = app
                 .get_webview_window("main")
                 .and_then(|window| window.theme().ok())
                 .is_some_and(|theme| theme == tauri::Theme::Dark);
 
-            let state = AppState::new(themes_dir, settings.clone(), settings_path, system_dark);
+            let state = AppState::new(themes_dir, settings.clone(), settings_path, system_dark)
+                .with_default_themes_dir(default_themes_dir);
             if let Some(config_dir) = config_dir {
                 let recents_path = config_dir.join("recents.json");
                 let loaded_recents = state
@@ -128,6 +134,7 @@ pub fn run() {
             commands::export_document,
             commands::export_render_complete,
             commands::set_window_flags,
+            commands::cancel_close,
             commands::confirm_close,
             commands::open_preferences,
             commands::open_about,

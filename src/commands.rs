@@ -9,7 +9,7 @@ use jotter_document_core::{Bom, LineEnding, Patch, RemotePatch};
 use jotter_export_service::{
     ExportOptions, ExportService, ImageOptions, PdfOptions, ResourceMode,
 };
-use jotter_file_service::{ExternalChange, FileTree};
+use jotter_file_service::{ExternalChange, FileTree, LoadedFile};
 use jotter_md::Flavor;
 use jotter_theme_service::ThemeInfo;
 use serde::Serialize;
@@ -80,6 +80,7 @@ pub struct ReloadResponse {
     pub source: String,
     pub version: u64,
     pub dirty: bool,
+    pub full_reload: bool,
     pub bom: Option<&'static str>,
     pub line_ending: String,
 }
@@ -517,6 +518,51 @@ pub fn save_document_as(
     }))
 }
 
+/// Sync a reloaded on-disk file into `session`, keeping `patch.version`,
+/// `response.version`, and `session.document.version()` strictly consistent
+/// even when the file's BOM changes.
+pub fn apply_reload_to_session(
+    session: &mut WindowSession,
+    loaded: LoadedFile,
+    flavor: &Flavor,
+) -> Result<ReloadResponse, String> {
+    let (patch, full_reload) = if session.document.bom() == loaded.document.bom() {
+        let patch = session
+            .document
+            .replace_all(loaded.document.as_str(), flavor)
+            .map_err(|error| error.to_string())?;
+        session.document.mark_saved(session.document.version());
+        (patch, false)
+    } else {
+        let old_blocks = session.document.blocks().len();
+        let parsed = jotter_md::parse(loaded.document.as_str(), flavor);
+        let mut next_doc = loaded.document;
+        let version = next_doc.version();
+        next_doc.mark_saved(version);
+        session.document = next_doc;
+        (
+            RemotePatch {
+                version,
+                start: 0,
+                delete: old_blocks,
+                insert: parsed.doc.content,
+            },
+            true,
+        )
+    };
+    session.stamp = Some(loaded.stamp);
+    session.path = Some(loaded.path);
+    Ok(ReloadResponse {
+        patch,
+        source: session.document.as_str().to_string(),
+        version: session.document.version(),
+        dirty: session.document.is_dirty(),
+        full_reload,
+        bom: bom_name(session.document.bom()),
+        line_ending: line_ending_name(session.document.line_ending()),
+    })
+}
+
 #[tauri::command]
 pub fn reload_document(
     app: AppHandle,
@@ -536,51 +582,15 @@ pub fn reload_document(
         .map_err(|error| error.to_string())?;
     let flavor = lock(&state.settings)?.flavor;
 
-    let (patch, source, version, bom, line_ending) = {
+    let response = {
         let mut sessions = lock(&state.sessions)?;
         let session = sessions
             .get_mut(label)
             .ok_or_else(|| format!("window session not found: {label}"))?;
-        let patch = if session.document.bom() == loaded.document.bom() {
-            let patch = session
-                .document
-                .replace_all(loaded.document.as_str(), &flavor)
-                .map_err(|error| error.to_string())?;
-            session.document.mark_saved(session.document.version());
-            patch
-        } else {
-            let old_blocks = session.document.blocks().len();
-            let parsed = jotter_md::parse(loaded.document.as_str(), &flavor);
-            let mut next_doc = loaded.document.clone();
-            next_doc.mark_saved(next_doc.version());
-            let next_version = session.document.version() + 1;
-            session.document = next_doc;
-            RemotePatch {
-                version: next_version,
-                start: 0,
-                delete: old_blocks,
-                insert: parsed.doc.content,
-            }
-        };
-        session.stamp = Some(loaded.stamp);
-        session.path = Some(loaded.path);
-        (
-            patch,
-            session.document.as_str().to_string(),
-            session.document.version(),
-            bom_name(session.document.bom()),
-            line_ending_name(session.document.line_ending()),
-        )
+        apply_reload_to_session(session, loaded, &flavor)?
     };
     windows::update_window_title(&app, label);
-    Ok(ReloadResponse {
-        patch,
-        source,
-        version,
-        dirty: false,
-        bom,
-        line_ending,
-    })
+    Ok(response)
 }
 
 #[tauri::command]
@@ -639,13 +649,9 @@ pub fn update_settings(
     settings: Settings,
 ) -> Result<Settings, String> {
     let previous = lock(&state.settings)?.clone();
-    *lock(&state.settings)? = settings.clone();
-    if let Some(dir) = settings.themes_dir.as_ref().filter(|dir| !dir.is_empty()) {
-        *lock(&state.themes_dir)? = PathBuf::from(dir);
-    }
-    state.persist_settings()?;
+    let saved = state.apply_settings_update(settings)?;
 
-    if previous.themes_dir != settings.themes_dir
+    if previous.themes_dir != saved.themes_dir
         && let Some(handles) = app.try_state::<MenuHandles>()
     {
         let themes = windows::list_theme_infos(state.inner()).unwrap_or_default();
@@ -654,17 +660,17 @@ pub fn update_settings(
             .unwrap_or_else(|_| "jotter-light".to_string());
         let _ = menu::refresh_themes_menu(&app, handles.inner(), &themes, &active);
     }
-    if previous.appearance != settings.appearance
-        || previous.theme != settings.theme
-        || previous.themes_dir != settings.themes_dir
+    if previous.appearance != saved.appearance
+        || previous.theme != saved.theme
+        || previous.themes_dir != saved.themes_dir
     {
         windows::emit_theme_changed(&app, state.inner());
     }
-    if previous.allow_remote != settings.allow_remote {
-        let _ = app.emit("remote-policy-changed", settings.allow_remote);
+    if previous.allow_remote != saved.allow_remote {
+        let _ = app.emit("remote-policy-changed", saved.allow_remote);
     }
-    let _ = app.emit("settings-changed", settings.clone());
-    Ok(settings)
+    let _ = app.emit("settings-changed", saved.clone());
+    Ok(saved)
 }
 
 #[tauri::command]
@@ -848,6 +854,11 @@ pub fn set_window_flags(
     }
     let _ = app.emit_to(label, "window-flags-changed", flags);
     Ok(flags)
+}
+
+#[tauri::command]
+pub fn cancel_close(state: State<'_, AppState>) {
+    state.clear_pending_exit();
 }
 
 #[tauri::command]

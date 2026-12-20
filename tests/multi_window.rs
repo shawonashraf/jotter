@@ -1,10 +1,14 @@
 use std::fs;
 use std::path::PathBuf;
+use std::sync::atomic::Ordering;
 
+use jotter::commands::apply_reload_to_session;
 use jotter::menu::TOP_LEVEL_MENUS;
 use jotter::settings::{Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
 use jotter_document_core::{Document, Patch};
+use jotter_file_service::FileService;
+use jotter_md::Flavor;
 
 #[test]
 fn open_file_reuses_pristine_untitled_window_else_opens_new_window() {
@@ -143,4 +147,145 @@ fn top_level_menu_labels_match_typora_1() {
         TOP_LEVEL_MENUS,
         ["File", "Edit", "Paragraph", "Format", "View", "Themes", "Help"]
     );
+}
+
+#[test]
+fn reload_document_bom_change_keeps_versions_consistent_and_clean() {
+    let temp = tempfile::tempdir().unwrap();
+    let path = temp.path().join("note.md");
+    fs::write(&path, "old\n").unwrap();
+
+    let mut files = FileService::with_real_fs(vec![temp.path().to_path_buf()], 10);
+    let initial = files.read(&path).unwrap();
+    let mut session = WindowSession {
+        label: "main".to_string(),
+        path: Some(initial.path),
+        document: initial.document,
+        stamp: Some(initial.stamp),
+        workspace_root: None,
+        flags: WindowFlags::default(),
+    };
+
+    // Dirty the session so version advances to 1.
+    session
+        .document
+        .apply(&Patch {
+            base_version: 0,
+            start: 0,
+            delete: 1,
+            insert: vec!["edited".to_string()],
+        })
+        .unwrap();
+    assert!(session.document.is_dirty());
+    assert_eq!(session.document.version(), 1);
+
+    // Disk file now has a UTF-8 BOM.
+    let mut with_bom = vec![0xEF, 0xBB, 0xBF];
+    with_bom.extend_from_slice(b"# New\n");
+    fs::write(&path, &with_bom).unwrap();
+    let reloaded = files.read(&path).unwrap();
+
+    let resp = apply_reload_to_session(&mut session, reloaded, &Flavor::default()).unwrap();
+    assert!(resp.full_reload);
+    assert_eq!(resp.bom, Some("utf8"));
+    assert!(!resp.dirty);
+    assert!(!session.document.is_dirty());
+    assert_eq!(resp.patch.version, resp.version);
+    assert_eq!(resp.version, session.document.version());
+
+    // Subsequent edits using the reported version must succeed (no StaleVersion).
+    session
+        .document
+        .apply(&Patch {
+            base_version: resp.version,
+            start: 0,
+            delete: 1,
+            insert: vec!["# After Reload".to_string()],
+        })
+        .unwrap();
+
+    // Reloading again with the same BOM uses incremental replace_all.
+    fs::write(&path, with_bom).unwrap();
+    let same_bom = files.read(&path).unwrap();
+    let resp2 = apply_reload_to_session(&mut session, same_bom, &Flavor::default()).unwrap();
+    assert!(!resp2.full_reload);
+    assert!(!resp2.dirty);
+    assert!(!session.document.is_dirty());
+    assert_eq!(resp2.patch.version, resp2.version);
+    assert_eq!(resp2.version, session.document.version());
+}
+
+#[test]
+fn cancel_close_clears_pending_exit() {
+    let temp = tempfile::tempdir().unwrap();
+    let state = AppState::new(temp.path().to_path_buf(), Settings::default(), None, false);
+
+    state.pending_exit.store(true, Ordering::Relaxed);
+    assert!(state.pending_exit.load(Ordering::Relaxed));
+
+    state.clear_pending_exit();
+    assert!(!state.pending_exit.load(Ordering::Relaxed));
+}
+
+#[test]
+fn update_settings_persists_before_mutating_and_resets_default_themes_dir() {
+    let temp = tempfile::tempdir().unwrap();
+    let default_themes = temp.path().join("default-themes");
+    let custom_themes = temp.path().join("custom-themes");
+
+    // Failing persistence (target path is an existing directory) leaves state untouched.
+    let bad_settings_path = temp.path().join("not-a-file");
+    fs::create_dir_all(&bad_settings_path).unwrap();
+    let failing_state = AppState::new(
+        default_themes.clone(),
+        Settings::default(),
+        Some(bad_settings_path),
+        false,
+    );
+    let attempted = Settings {
+        allow_remote: true,
+        themes_dir: Some(custom_themes.display().to_string()),
+        ..Settings::default()
+    };
+    assert!(failing_state.apply_settings_update(attempted).is_err());
+    assert!(!failing_state.settings.lock().unwrap().allow_remote);
+    assert_eq!(
+        *failing_state.themes_dir.lock().unwrap(),
+        default_themes
+    );
+
+    // Valid persistence updates and resets themes_dir to default when cleared.
+    let settings_path = temp.path().join("settings.json");
+    let state = AppState::new(
+        custom_themes.clone(),
+        Settings {
+            themes_dir: Some(custom_themes.display().to_string()),
+            ..Settings::default()
+        },
+        Some(settings_path.clone()),
+        false,
+    )
+    .with_default_themes_dir(default_themes.clone());
+
+    let cleared_none = Settings {
+        themes_dir: None,
+        ..Settings::default()
+    };
+    state.apply_settings_update(cleared_none).unwrap();
+    assert_eq!(*state.themes_dir.lock().unwrap(), default_themes);
+    assert_eq!(SettingsFile::load(&settings_path).unwrap().themes_dir, None);
+
+    let with_custom = Settings {
+        themes_dir: Some(custom_themes.display().to_string()),
+        ..Settings::default()
+    };
+    state.apply_settings_update(with_custom).unwrap();
+    assert_eq!(*state.themes_dir.lock().unwrap(), custom_themes);
+
+    let cleared_empty = Settings {
+        themes_dir: Some(String::new()),
+        ..Settings::default()
+    };
+    state.apply_settings_update(cleared_empty).unwrap();
+    assert_eq!(*state.themes_dir.lock().unwrap(), default_themes);
 }

@@ -140,7 +140,18 @@ pub fn theme_protocol_response(state: &AppState, request: &Request<Vec<u8>>) -> 
 }
 
 /// Serve a `jotter-asset://` custom protocol request scoped by `<window-label>`.
-pub fn asset_protocol_response(state: &AppState, request: &Request<Vec<u8>>) -> Response<Vec<u8>> {
+///
+/// The URI's `<window-label>` segment must match the Tauri-verified
+/// `caller_label` (`UriSchemeContext::webview_label()`) so one window can never
+/// impersonate another window's label.
+pub fn asset_protocol_response(
+    state: &AppState,
+    caller_label: &str,
+    request: &Request<Vec<u8>>,
+) -> Response<Vec<u8>> {
+    if caller_label.is_empty() || !is_safe_window_label(caller_label) {
+        return protocol_error_response(ProtocolError::Forbidden);
+    }
     let trimmed = strip_query_and_fragment(request.uri().path());
     if trimmed.starts_with("//") || trimmed.starts_with(r"\\") {
         return protocol_error_response(ProtocolError::Forbidden);
@@ -154,10 +165,13 @@ pub fn asset_protocol_response(state: &AppState, request: &Request<Vec<u8>>) -> 
         Ok(_) => return protocol_error_response(ProtocolError::Forbidden),
         Err(err) => return protocol_error_response(err),
     };
+    if window_label != caller_label {
+        return protocol_error_response(ProtocolError::Forbidden);
+    }
     let Ok(sessions) = state.sessions.lock() else {
         return status_response(StatusCode::INTERNAL_SERVER_ERROR, b"state lock poisoned");
     };
-    let path = match resolve_asset_request(&sessions, &window_label, raw_rel) {
+    let path = match resolve_asset_request(&sessions, caller_label, raw_rel) {
         Ok(path) => path,
         Err(err) => return protocol_error_response(err),
     };
