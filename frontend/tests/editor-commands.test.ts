@@ -1,12 +1,55 @@
 import { DOMSerializer } from "prosemirror-model";
-import { EditorState, TextSelection } from "prosemirror-state";
+import { EditorState, NodeSelection, TextSelection } from "prosemirror-state";
 import { EditorView } from "prosemirror-view";
-import { afterEach, describe, expect, it } from "vitest";
-import { alertOf, QuoteView } from "../src/editor/alert";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { createSourceEditor } from "../src/chrome/source";
+import { alertOf, QuoteView, setAlert } from "../src/editor/alert";
 import { commands, createTable, insertTable } from "../src/editor/commands";
+import { revealDecorations } from "../src/editor/reveal";
 import { MARK_ORDER, schema } from "../src/editor/schema";
 import { addColumn, addRow, goToNextCell, tableAt, tableMarkdown } from "../src/editor/table";
 import { tasksPlugin } from "../src/editor/tasks";
+import { createMemoryBackend } from "../src/ipc";
+
+vi.mock("../src/cm", () => ({
+  codemirror: vi.fn(async () => {
+    let value = "";
+    const fakeCm = {
+      getValue: () => value,
+      setValue: (v: string) => {
+        value = v;
+      },
+      getCursor: () => ({ line: 0, ch: 0 }),
+      setCursor: () => {},
+      scrollIntoView: () => {},
+      focus: () => {},
+      refresh: () => {},
+      on: () => {},
+      off: () => {},
+      getWrapperElement: () => document.createElement("div"),
+      clearHistory: () => {},
+      undo: () => {},
+      redo: () => {},
+      execCommand: () => {},
+      posFromIndex: () => ({ line: 0, ch: 0 }),
+      indexFromPos: () => 0,
+      markText: () => ({ clear: () => {} }),
+      setSelection: () => {},
+      getSelection: () => "",
+      replaceRange: () => {},
+      operation: <T>(fn: () => T) => fn(),
+      getLine: () => "",
+      setOption: () => {},
+      lineCount: () => 1,
+      findWordAt: () => ({ anchor: { line: 0, ch: 0 }, head: { line: 0, ch: 0 } }),
+      replaceSelection: () => {},
+    };
+    return () => fakeCm;
+  }),
+  loadMode: vi.fn(async () => "markdown"),
+  loadAddon: vi.fn(async () => undefined),
+  modeInfo: vi.fn(() => undefined),
+}));
 
 function stateWithText(text: string, from = 1, to = from): EditorState {
   const doc = schema.nodes.doc.create(null, schema.nodes.paragraph.create(null, text ? schema.text(text) : null));
@@ -194,5 +237,101 @@ describe("schema and editor commands", () => {
     expect(wrap.querySelector("sub")).not.toBeNull();
     expect(wrap.querySelector(".md-inline-math")).not.toBeNull();
     expect(wrap.querySelector(".md-footnote")).not.toBeNull();
+  });
+
+  it("deduplicates outer reveal delimiters on adjacent text nodes with nested marks", () => {
+    const strong = schema.marks.strong.create({ markup: "**" });
+    const em = schema.marks.em.create({ markup: "*" });
+    const doc = schema.nodes.doc.create(
+      null,
+      schema.nodes.paragraph.create(null, [
+        schema.text("hello ", [strong]),
+        schema.text("italic", [em, strong]),
+        schema.text(" world", [strong]),
+      ]),
+    );
+    // Caret directly between "hello " (strong) and "italic" (em+strong)
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 7) });
+    const decos = revealDecorations(state).find();
+    const specs = decos.map((d) => (d as unknown as { spec: { key?: string } }).spec.key).filter(Boolean) as string[];
+    const strongBefore = specs.filter((k) => k.startsWith("strong:") && k.includes(":b:**"));
+    const strongAfter = specs.filter((k) => k.startsWith("strong:") && k.includes(":a:**"));
+    expect(strongBefore).toHaveLength(1);
+    expect(strongAfter).toHaveLength(1);
+    expect(specs.filter((k) => k.startsWith("em:") && k.includes(":b:*"))).toHaveLength(1);
+    expect(specs.filter((k) => k.startsWith("em:") && k.includes(":a:*"))).toHaveLength(1);
+  });
+
+  it("inserts a block without throwing when a top-level NodeSelection is active", () => {
+    for (const selectedNode of [schema.nodes.horizontal_rule.create(), schema.nodes.toc.create()]) {
+      const doc = schema.nodes.doc.create(null, [selectedNode, schema.nodes.paragraph.create(null, schema.text("after"))]);
+      const state = EditorState.create({ doc, selection: NodeSelection.create(doc, 0) });
+      expect(state.selection.$from.depth).toBe(0);
+      let next = state;
+      expect(
+        insertTable(2, 1)(state, (tr) => {
+          next = state.apply(tr);
+        }),
+      ).toBe(true);
+      expect(next.doc.child(0).type.name).toBe(selectedNode.type.name);
+      expect(next.doc.child(1).type.name).toBe("table");
+      expect(next.doc.child(2).type.name).toBe("paragraph");
+    }
+  });
+
+  it("prepends an alert paragraph when a blockquote starts with a non-paragraph block", () => {
+    const quote = schema.nodes.blockquote.create(null, [
+      schema.nodes.bullet_list.create(null, [
+        schema.nodes.list_item.create(null, schema.nodes.paragraph.create(null, schema.text("bullet"))),
+      ]),
+    ]);
+    const doc = schema.nodes.doc.create(null, [quote]);
+    // Cursor inside the bullet item's paragraph inside the blockquote
+    const state = EditorState.create({ doc, selection: TextSelection.create(doc, 4) });
+    let next = state;
+    expect(
+      setAlert("note")(state, (tr) => {
+        next = state.apply(tr);
+      }),
+    ).toBe(true);
+    const updatedQuote = next.doc.firstChild!;
+    expect(updatedQuote.firstChild!.type.name).toBe("paragraph");
+    expect(updatedQuote.child(1).type.name).toBe("bullet_list");
+    expect(alertOf(updatedQuote)).toEqual({ type: "note", length: 7 });
+  });
+
+  it("aborts an in-flight source mode enter() when exit() is called before it settles", async () => {
+    const backend = createMemoryBackend("hello world\n");
+    let releaseDoc!: () => void;
+    let enteredFetch!: () => void;
+    const fetching = new Promise<void>((resolve) => {
+      enteredFetch = resolve;
+    });
+    const origInitial = backend.initialDocument.bind(backend);
+    backend.initialDocument = () =>
+      new Promise((resolve) => {
+        releaseDoc = () => {
+          void origInitial().then(resolve);
+        };
+        enteredFetch();
+      });
+
+    const mount = document.createElement("div");
+    const source = createSourceEditor(mount, {
+      backend,
+      getSync: () => null,
+      getView: () => null,
+      loadDoc: () => {},
+    });
+
+    const entering = source.enter();
+    await fetching;
+    const exiting = source.exit();
+    releaseDoc();
+    await Promise.all([entering, exiting]);
+
+    expect(source.active).toBe(false);
+    expect(document.body.classList.contains("typora-sourceview-on")).toBe(false);
+    source.destroy();
   });
 });

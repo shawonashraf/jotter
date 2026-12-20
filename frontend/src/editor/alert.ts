@@ -128,8 +128,13 @@ export function setAlert(type: AlertType): Command {
       const quote = $from.node(depth);
       const start = $from.start(depth);
       const current = alertOf(quote);
-      if (current) tr.insertText(marker, start + 1, start + 1 + current.length);
-      else tr.insert(start + 1, [schema.text(marker), n.soft_break.create()]);
+      if (current) {
+        tr.insertText(marker, start + 1, start + 1 + current.length);
+      } else if (quote.firstChild?.type === n.paragraph) {
+        tr.insert(start + 1, [schema.text(marker), n.soft_break.create()]);
+      } else {
+        tr.insert(start, n.paragraph.create(null, [schema.text(marker), n.soft_break.create()]));
+      }
     } else {
       const block = $from.depth;
       const node = $from.node(block);

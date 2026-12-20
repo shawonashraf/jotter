@@ -83,6 +83,7 @@ export function createSourceEditor(mount: HTMLElement, opts: SourceOpts): Source
   let sent = "";
   let active = false;
   let readOnly = false;
+  let gen = 0;
 
   const flush = async (): Promise<void> => {
     if (timer) clearTimeout(timer);
@@ -123,11 +124,15 @@ export function createSourceEditor(mount: HTMLElement, opts: SourceOpts): Source
 
   const enter = async (): Promise<void> => {
     if (active) return;
+    const myGen = ++gen;
     const view = opts.getView();
     const block = view ? view.state.doc.resolve(view.state.selection.head).index(0) : 0;
     await opts.getSync()?.flush();
+    if (myGen !== gen) return;
     const snapshot = await opts.backend.initialDocument();
+    if (myGen !== gen) return;
     const cm = await ensureEditor(snapshot.source);
+    if (myGen !== gen) return;
     cm.setOption("lineSeparator", snapshot.source.includes("\r\n") ? "\r\n" : null);
     cm.setOption("readOnly", readOnly);
     sent = snapshot.source;
@@ -144,13 +149,16 @@ export function createSourceEditor(mount: HTMLElement, opts: SourceOpts): Source
   };
 
   const exit = async (): Promise<void> => {
+    const myGen = ++gen;
     if (!active || !editor) return;
     await flush();
+    if (myGen !== gen) return;
     const text = editor.getValue();
     const block = blockOfLine(text, editor.getCursor().line);
     active = false;
     document.body.classList.remove("typora-sourceview-on");
     const snapshot = await opts.backend.initialDocument();
+    if (myGen !== gen) return;
     opts.loadDoc(snapshot.source, snapshot.version);
     const view = opts.getView();
     if (view) {
@@ -238,6 +246,7 @@ export function createSourceEditor(mount: HTMLElement, opts: SourceOpts): Source
     },
     execCommand,
     destroy() {
+      gen += 1;
       if (timer) clearTimeout(timer);
       timer = null;
       editor = null;

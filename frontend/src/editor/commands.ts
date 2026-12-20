@@ -117,8 +117,8 @@ function insertBlock(make: () => PMNode): Command {
     if (!dispatch) return true;
     const node = make();
     const empty = $from.parent.content.size === 0 && $from.parent.isTextblock;
-    const from = empty ? $from.before(depth || 1) : $from.after(depth || 1);
-    const to = empty ? $from.after(depth || 1) : from;
+    const from = depth === 0 ? state.selection.to : empty ? $from.before(depth) : $from.after(depth);
+    const to = depth === 0 ? from : empty ? $from.after(depth) : from;
     const tr = state.tr.replaceWith(from, to, node);
     const inside = from + 1;
     if (node.isTextblock || node.type.spec.code) {

@@ -60,7 +60,7 @@ export function revealDecorations(state: EditorState): DecorationSet {
   if (!parent.inlineContent || parent.type.spec.code) return DecorationSet.empty;
 
   const decos: Decoration[] = [];
-  const seen = new Set<Mark>();
+  const seen = new Set<string>();
   const base = $head.start();
   const candidates: [PMNode | null, number][] = [
     [$head.nodeBefore, $head.index() - 1],
@@ -69,12 +69,13 @@ export function revealDecorations(state: EditorState): DecorationSet {
   for (const [node, index] of candidates) {
     if (!node || index < 0) continue;
     for (const mark of node.marks) {
-      if (seen.has(mark)) continue;
-      seen.add(mark);
       const delims = delimiters(mark);
       if (!delims) continue;
       const [from, to] = markRun(parent, index, mark);
       const key = `${mark.type.name}:${base + from}`;
+      const dedupKey = `${key}:${delims[0]}:${delims[1]}`;
+      if (seen.has(dedupKey)) continue;
+      seen.add(dedupKey);
       decos.push(
         Decoration.widget(base + from, () => meta(delims[0], "before"), {
           side: -1,
