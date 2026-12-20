@@ -200,6 +200,9 @@ impl FileSystem for FailingRenameFs {
     fn create_dir_all(&self, path: &Path) -> io::Result<()> {
         self.inner.create_dir_all(path)
     }
+    fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
+        self.inner.read_dir(path)
+    }
 }
 
 #[test]
@@ -285,4 +288,58 @@ fn metadata_and_stamp_are_exposed_for_external_checks() {
     assert_eq!(stamp.len, 8);
     assert_eq!(stamp.sha256, FileStamp::hash_bytes(b"content\n"));
     let _: Option<SystemTime> = stamp.modified;
+}
+
+#[test]
+fn file_tree_lists_markdown_files_and_skips_hidden_or_sensitive_paths() {
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path();
+    fs::create_dir(root.join("notes")).unwrap();
+    fs::create_dir(root.join(".git")).unwrap();
+    fs::create_dir(root.join(".ssh")).unwrap();
+    fs::write(root.join("root.md"), "# Root\n").unwrap();
+    fs::write(root.join("notes/child.markdown"), "# Child\n").unwrap();
+    fs::write(root.join("notes/ignore.txt"), "not markdown\n").unwrap();
+    fs::write(root.join(".git/hidden.md"), "hidden\n").unwrap();
+    fs::write(root.join(".ssh/id_rsa"), "secret\n").unwrap();
+    let mut service = service(root);
+
+    let tree = service.list_tree(root).unwrap();
+    let names: Vec<&str> = tree
+        .entries
+        .iter()
+        .map(|entry| entry.name.as_str())
+        .collect();
+
+    assert!(names.contains(&"root.md"));
+    assert!(names.contains(&"notes"));
+    assert!(names.contains(&"child.markdown"));
+    assert!(!names.contains(&"ignore.txt"));
+    assert!(!names.contains(&".git"));
+    assert!(!names.contains(&"hidden.md"));
+    assert!(!names.contains(&".ssh"));
+    assert!(!names.contains(&"id_rsa"));
+    assert!(!tree.truncated);
+    assert!(tree
+        .entries
+        .iter()
+        .find(|entry| entry.name == "child.markdown")
+        .unwrap()
+        .relative_path
+        .ends_with("notes/child.markdown"));
+}
+
+#[test]
+fn file_tree_rejects_roots_outside_the_allowlist() {
+    let allowed = tempfile::tempdir().unwrap();
+    let outside = tempfile::tempdir().unwrap();
+    fs::write(outside.path().join("secret.md"), "secret\n").unwrap();
+    let mut service = service(allowed.path());
+
+    let result = service.list_tree(outside.path());
+
+    assert!(matches!(
+        result,
+        Err(FileError::OutsideAllowedRoots { .. })
+    ));
 }

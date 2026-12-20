@@ -4,6 +4,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use jotter_document_core::Document;
+use serde::{Deserialize, Serialize};
 
 use crate::error::FileError;
 use crate::fs::{FileSystem, RealFileSystem};
@@ -26,6 +27,23 @@ pub struct LoadedFile {
     pub path: PathBuf,
     pub document: Document,
     pub stamp: FileStamp,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FileEntry {
+    pub path: PathBuf,
+    pub relative_path: PathBuf,
+    pub name: String,
+    pub is_dir: bool,
+    pub depth: usize,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct FileTree {
+    pub root: PathBuf,
+    pub entries: Vec<FileEntry>,
+    pub truncated: bool,
 }
 
 /// Scoped file access with atomic saves and conflict detection.
@@ -58,6 +76,124 @@ impl FileService {
 
     pub fn allowed_roots(&self) -> &[PathBuf] {
         &self.roots
+    }
+
+    /// Resolve an existing path after checking scope and sensitive-path policy.
+    pub fn ensure_readable(&self, path: &Path) -> Result<PathBuf, FileError> {
+        self.resolve_existing(path)
+    }
+
+    /// List a bounded, scoped Markdown file tree. Hidden and sensitive paths
+    /// are skipped, and symlinks that resolve outside the allowlist are not
+    /// followed.
+    pub fn list_tree(&mut self, root: &Path) -> Result<FileTree, FileError> {
+        const MAX_ENTRIES: usize = 2_000;
+        const MAX_DEPTH: usize = 12;
+
+        let root = self.resolve_existing(root)?;
+        if !self
+            .fs
+            .metadata(&root)
+            .map_err(|source| io_error(&root, source))?
+            .is_dir
+        {
+            return Err(FileError::InvalidPath { path: root });
+        }
+        let mut entries = Vec::new();
+        let mut truncated = false;
+        self.walk_tree(
+            &root,
+            &root,
+            0,
+            MAX_DEPTH,
+            MAX_ENTRIES,
+            &mut entries,
+            &mut truncated,
+        )?;
+        Ok(FileTree {
+            root,
+            entries,
+            truncated,
+        })
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn walk_tree(
+        &mut self,
+        root: &Path,
+        directory: &Path,
+        depth: usize,
+        max_depth: usize,
+        max_entries: usize,
+        entries: &mut Vec<FileEntry>,
+        truncated: &mut bool,
+    ) -> Result<(), FileError> {
+        if *truncated || depth > max_depth {
+            return Ok(());
+        }
+        let mut children = match self.fs.read_dir(directory) {
+            Ok(children) => children,
+            Err(source) if directory == root => {
+                return Err(io_error(directory, source));
+            }
+            Err(_) => return Ok(()),
+        };
+        children.sort_by_key(|path| {
+            path.file_name()
+                .map(|name| name.to_string_lossy().to_lowercase())
+                .unwrap_or_default()
+        });
+
+        for child in children {
+            if entries.len() >= max_entries {
+                *truncated = true;
+                break;
+            }
+            let name = child
+                .file_name()
+                .map(|name| name.to_string_lossy().to_string())
+                .unwrap_or_default();
+            if name.starts_with('.') || is_sensitive(&child) {
+                continue;
+            }
+            let canonical = self.fs.canonicalize(&child).unwrap_or(child.clone());
+            if self.ensure_allowed(&canonical).is_err()
+                || self.ensure_not_sensitive(&canonical).is_err()
+            {
+                continue;
+            }
+            let metadata = match self.fs.metadata(&canonical) {
+                Ok(metadata) => metadata,
+                Err(_) => continue,
+            };
+            let is_dir = metadata.is_dir;
+            if !is_dir && !is_markdown_file(&canonical) {
+                continue;
+            }
+            let relative_path = canonical
+                .strip_prefix(root)
+                .unwrap_or(&canonical)
+                .to_path_buf();
+            entries.push(FileEntry {
+                path: canonical.clone(),
+                relative_path,
+                name,
+                is_dir,
+                depth,
+            });
+            if is_dir {
+                self.walk_tree(
+                    root,
+                    &canonical,
+                    depth + 1,
+                    max_depth,
+                    max_entries,
+                    entries,
+                    truncated,
+                )?;
+            }
+        }
+        Ok(())
     }
 
     /// Add a user-approved directory (for example the parent of a file chosen
@@ -352,6 +488,17 @@ fn path_starts_with(path: &Path, root: &Path) -> bool {
     } else {
         path.starts_with(root)
     }
+}
+
+fn is_markdown_file(path: &Path) -> bool {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .is_some_and(|extension| {
+            matches!(
+                extension.to_ascii_lowercase().as_str(),
+                "md" | "markdown" | "mdown"
+            )
+        })
 }
 
 fn is_sensitive(path: &Path) -> bool {

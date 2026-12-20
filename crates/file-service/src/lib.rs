@@ -12,5 +12,5 @@ mod stamp;
 
 pub use error::FileError;
 pub use fs::{FileMetadata, FileSystem, RealFileSystem};
-pub use service::{ExternalChange, FileService, LoadedFile};
+pub use service::{ExternalChange, FileEntry, FileService, FileTree, LoadedFile};
 pub use stamp::FileStamp;
