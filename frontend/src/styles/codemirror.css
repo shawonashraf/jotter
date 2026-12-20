@@ -1,0 +1,74 @@
+/* CodeMirror 5 base styles for fenced code blocks and Source Code Mode (`#typora-source`).
+ * Adapted from Marpora (`web/src/styles/codemirror.css`, commit
+ * `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
+ * licensed under the Apache License, Version 2.0. */
+
+@import "codemirror/lib/codemirror.css";
+
+.CodeMirror {
+  height: auto;
+  font-family: inherit;
+  color: inherit;
+}
+
+.CodeMirror.cm-s-inner {
+  background: inherit;
+}
+
+.CodeMirror-activeline-background {
+  background: inherit;
+}
+
+#typora-source {
+  display: none;
+  position: relative;
+  min-height: 100%;
+  background: inherit;
+  font-family: var(--monospace);
+}
+
+.typora-sourceview-on #write {
+  display: none;
+}
+
+.typora-sourceview-on #typora-source {
+  display: block;
+}
+
+#typora-source .CodeMirror {
+  height: 100%;
+  min-height: calc(100vh - var(--footer-height));
+  padding: 24px 30px 60px;
+  font-family: var(--monospace);
+  background: inherit;
+  color: inherit;
+}
+
+.cm-search-hit {
+  background: rgba(255, 213, 79, 0.45);
+}
+
+.cm-search-hit.md-search-select {
+  background: var(--search-select-bg-color, #428bca);
+  color: var(--search-select-text-color, #ffffff);
+}
+
+.cm-s-inner .cm-keyword { color: #708; }
+.cm-s-inner .cm-atom { color: #219; }
+.cm-s-inner .cm-number { color: #164; }
+.cm-s-inner .cm-def { color: #00f; }
+.cm-s-inner .cm-variable,
+.cm-s-inner .cm-property { color: #000; }
+.cm-s-inner .cm-operator { color: #981a1a; }
+.cm-s-inner .cm-variable-2 { color: #05a; }
+.cm-s-inner .cm-variable-3,
+.cm-s-inner .cm-type { color: #085; }
+.cm-s-inner .cm-comment { color: #a50; }
+.cm-s-inner .cm-string { color: #a11; }
+.cm-s-inner .cm-string-2 { color: #f50; }
+.cm-s-inner .cm-meta,
+.cm-s-inner .cm-qualifier { color: #555; }
+.cm-s-inner .cm-builtin { color: #30a; }
+.cm-s-inner .cm-bracket { color: #997; }
+.cm-s-inner .cm-tag { color: #170; }
+.cm-s-inner .cm-attribute { color: #00c; }

@@ -1,0 +1,601 @@
+/* Jotter frame: Windows Typora 1 single-pane layout and editor mechanics shared
+ * across all themes. Themes load after this stylesheet and override colors/typography.
+ *
+ * Adapted from Marpora (`web/src/styles/base.css`, commit
+ * `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
+ * licensed under the Apache License, Version 2.0. */
+
+@import "prosemirror-view/style/prosemirror.css";
+@import "prosemirror-gapcursor/style/gapcursor.css";
+@import "./codemirror.css";
+
+:root {
+  --bg-color: #ffffff;
+  --text-color: #333333;
+  --side-bar-bg-color: #fafafa;
+  --control-text-color: #777777;
+  --control-text-hover-color: #333333;
+  --item-hover-bg-color: rgba(229, 229, 229, 0.59);
+  --item-hover-text-color: inherit;
+  --active-file-bg-color: #eee;
+  --active-file-text-color: inherit;
+  --active-file-border-color: #777;
+  --window-border: 1px solid #e9e9e9;
+  --primary-color: #428bca;
+  --focus-ring-color: #6eace2;
+  --meta-content-color: #a8adb3;
+  --blur-text-color: #c8c8c8;
+  --monospace: "Lucida Console", Consolas, "Courier New", monospace;
+  --select-text-bg-color: #b5d6fc;
+  --rawblock-edit-panel-bd: #f5f6f7;
+  --panel-border-color: #777777;
+  --active-toggle-btn-color: #ddd;
+  --search-select-bg-color: #000;
+  --search-select-text-color: #fff;
+  --mermaid-theme: default;
+  --mermaid-sequence-numbers: off;
+  --mermaid-flowchart-curve: linear;
+  --mermaid--gantt-left-padding: 75;
+  --sequence-theme: simple;
+  --sidebar-width: 270px;
+  --footer-height: 30px;
+}
+
+html {
+  height: 100%;
+  font-size: 14px;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  font-size: 1rem;
+  line-height: 1.42857143;
+  background: var(--bg-color);
+  color: var(--text-color);
+  font-family: "Segoe UI", system-ui, -apple-system, Helvetica, Arial, sans-serif;
+}
+
+*,
+::before,
+::after {
+  box-sizing: border-box;
+}
+
+small { font-size: 80%; }
+sub, sup { font-size: 75%; line-height: 0; position: relative; vertical-align: baseline; }
+sup { top: -0.5em; }
+sub { bottom: -0.25em; }
+img { border: 0; vertical-align: middle; max-width: 100%; }
+figure { margin: 0; }
+hr { height: 0; margin: 20px 0; border: 0; border-top: 1px solid #eee; }
+pre { overflow: auto; }
+table { border-collapse: collapse; border-spacing: 0; }
+td, th { padding: 0; }
+button, input, select, textarea { color: inherit; font: inherit; margin: 0; }
+
+/* ---- Single-pane content container ---- */
+
+content {
+  display: block;
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: var(--footer-height);
+  left: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: inherit;
+  scroll-padding-top: 30px;
+  transition: left 0.2s ease;
+}
+
+body:not(.ty-show-status-bar) content {
+  bottom: 0;
+}
+
+#write {
+  margin: 0 auto;
+  padding: 36px 30px 70px;
+  position: relative;
+  min-height: calc(100% - 30px);
+  word-wrap: break-word;
+  outline: none;
+  caret-color: currentColor;
+}
+
+#write.ProseMirror {
+  white-space: pre-wrap;
+}
+
+#write ::selection {
+  background: var(--select-text-bg-color);
+}
+
+/* ---- Collapsible Windows Typora 1 Sidebar ---- */
+
+#typora-sidebar {
+  display: flex;
+  flex-direction: column;
+  position: absolute;
+  top: 0;
+  bottom: var(--footer-height);
+  left: calc(-1 * var(--sidebar-width));
+  width: var(--sidebar-width);
+  margin: 0;
+  padding: 0;
+  font-size: 13px;
+  text-align: left;
+  background-color: var(--side-bar-bg-color);
+  border-right: var(--window-border);
+  z-index: 2;
+  transition: left 0.2s ease;
+}
+
+body:not(.ty-show-status-bar) #typora-sidebar {
+  bottom: 0;
+}
+
+.pin-outline #typora-sidebar {
+  left: 0;
+}
+
+.pin-outline content,
+.pin-outline #md-searchpanel {
+  left: var(--sidebar-width);
+}
+
+/* Side-by-side Files | Outline tabs with active bottom indicator */
+.info-panel-tab-wrapper {
+  flex: 0 0 auto;
+  border-bottom: var(--window-border);
+}
+
+.info-panel-tab {
+  display: flex;
+  width: 100%;
+  height: 36px;
+}
+
+.sidebar-tab {
+  flex: 1 1 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  opacity: 0.65;
+  user-select: none;
+}
+
+.sidebar-tab:hover {
+  opacity: 0.9;
+}
+
+.sidebar-tab.active {
+  opacity: 1;
+  font-weight: 600;
+}
+
+.info-panel-tab-border {
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  bottom: 0;
+  height: 2px;
+  background: transparent;
+}
+
+.sidebar-tab.active .info-panel-tab-border {
+  background: var(--active-file-border-color, var(--primary-color));
+}
+
+.sidebar-content {
+  flex: 1 1 auto;
+  overflow-y: auto;
+  overflow-x: hidden;
+  display: flex;
+  position: relative;
+}
+
+.sidebar-content-content {
+  min-width: 100%;
+}
+
+#file-library,
+.active-tab-files #outline-content {
+  display: none;
+}
+
+.active-tab-files #file-library {
+  display: block;
+}
+
+.outline-content {
+  padding: 6px 14px;
+}
+
+.outline-content li,
+.outline-content ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-wrap: anywhere;
+  user-select: none;
+}
+
+.outline-item {
+  padding: 3px 4px;
+  cursor: pointer;
+  border-radius: 3px;
+}
+
+.outline-item:hover {
+  background-color: var(--item-hover-bg-color);
+}
+
+.outline-h1 > .outline-item { padding-left: 4px; }
+.outline-h2 > .outline-item { padding-left: 16px; }
+.outline-h3 > .outline-item { padding-left: 28px; }
+.outline-h4 > .outline-item { padding-left: 40px; }
+.outline-h5 > .outline-item { padding-left: 52px; }
+.outline-h6 > .outline-item { padding-left: 64px; }
+
+.outline-label.outline-active {
+  font-weight: 700;
+}
+
+.outline-content:empty::after {
+  content: attr(data-after-content);
+  display: block;
+  padding: 18px 8px;
+  color: var(--meta-content-color);
+}
+
+#file-library-search {
+  padding: 8px 10px;
+}
+
+#file-library-search-input {
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid var(--panel-border-color, #ccc);
+  padding: 4px 2px;
+  background: transparent;
+  color: inherit;
+  outline: none;
+}
+
+#file-library-search-input:focus {
+  border-color: var(--primary-color);
+}
+
+#file-library-tree {
+  padding: 4px 0 24px;
+}
+
+.file-library-empty {
+  padding: 16px 12px;
+  text-align: center;
+}
+
+.file-tree-node .file-node-content {
+  padding: 4px 8px;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.file-tree-node .file-node-content:hover {
+  background: var(--item-hover-bg-color);
+}
+
+.file-tree-node.active > .file-node-content {
+  background: var(--active-file-bg-color);
+  color: var(--active-file-text-color);
+  border-left: 3px solid var(--active-file-border-color);
+}
+
+.file-node-root > .file-node-content {
+  font-weight: 600;
+}
+
+.file-node-title-ext-part {
+  opacity: 0.55;
+}
+
+.sidebar-footer {
+  flex: 0 0 auto;
+  height: 30px;
+  border-top: var(--window-border);
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+  font-size: 12px;
+  color: var(--control-text-color);
+  cursor: pointer;
+}
+
+.sidebar-footer-main-item {
+  width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* ---- Minimal Typora 1 Footer ---- */
+
+footer.ty-footer {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  height: var(--footer-height);
+  display: flex;
+  align-items: center;
+  padding: 0 8px;
+  font-size: 0.78rem;
+  color: var(--control-text-color);
+  background: var(--bg-color);
+  border-top: var(--window-border);
+  user-select: none;
+  z-index: 3;
+}
+
+footer.ty-footer .footer-btn {
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  height: 22px;
+  min-width: 26px;
+  padding: 0 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  opacity: 0.8;
+}
+
+footer.ty-footer .footer-btn:hover,
+footer.ty-footer .footer-btn.active {
+  opacity: 1;
+  background: var(--item-hover-bg-color);
+  color: var(--control-text-hover-color);
+}
+
+.footer-spacer {
+  flex: 1;
+}
+
+#footer-word-count {
+  padding: 2px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+#footer-word-count:hover,
+#footer-word-count.active {
+  background: var(--item-hover-bg-color);
+  color: var(--item-hover-text-color);
+}
+
+/* ---- Popovers, Search Panel, Quick Open, Table Dialog ---- */
+
+.dropdown-menu {
+  position: fixed;
+  margin: 0;
+  padding: 6px 0;
+  list-style: none;
+  background: var(--bg-color);
+  border: var(--window-border);
+  border-radius: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.14);
+  z-index: 20;
+}
+
+#footer-word-count-info {
+  right: 8px;
+  bottom: 34px;
+  min-width: 170px;
+}
+
+#footer-word-count-info td {
+  padding: 2px 14px;
+  font-size: 12.5px;
+}
+
+#footer-word-count-info td:first-child {
+  text-align: right;
+}
+
+.footer-word-count-selection {
+  display: none;
+}
+
+.ty-show-word-count-in-selection .footer-word-count-selection {
+  display: block;
+}
+
+.footer-word-count-info-line {
+  padding: 4px 14px;
+  font-size: 12px;
+}
+
+.divider {
+  height: 1px;
+  margin: 6px 0;
+  border-top: var(--window-border);
+}
+
+#md-searchpanel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 6px 12px;
+  background: var(--side-bar-bg-color);
+  border-bottom: var(--window-border);
+  z-index: 15;
+}
+
+#searchpanel-search-group {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.ty-search-panel-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin: 2px 0;
+}
+
+.ty-replace-panel-row {
+  display: none;
+}
+
+.searchpanel-replace-mode .ty-replace-panel-row {
+  display: flex;
+}
+
+#searchpanel-msg {
+  display: none;
+  margin-top: 4px;
+}
+
+.searchpanel-msg-mode #searchpanel-msg {
+  display: block;
+}
+
+.searchpanel-search-option-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 22px;
+  border-radius: 3px;
+  cursor: pointer;
+}
+
+.searchpanel-search-option-btn.active {
+  background: var(--active-toggle-btn-color);
+}
+
+.searchpanel-search-option-btn svg.icon {
+  width: 20px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.form-control {
+  padding: 3px 6px;
+  border: 1px solid var(--panel-border-color);
+  border-radius: 3px;
+  background: var(--bg-color);
+  color: inherit;
+  flex: 1;
+}
+
+.btn {
+  display: inline-block;
+  padding: 4px 10px;
+  border-radius: 4px;
+  border: 1px solid var(--panel-border-color);
+  background: var(--bg-color);
+  color: inherit;
+  cursor: pointer;
+}
+
+.btn-primary {
+  background: var(--primary-color);
+  border-color: var(--primary-color);
+  color: #fff;
+}
+
+#typora-quick-open {
+  position: fixed;
+  top: 40px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(560px, 90vw);
+  background: var(--bg-color);
+  border: var(--window-border);
+  border-radius: 6px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.22);
+  padding: 10px;
+  z-index: 30;
+}
+
+#typora-quick-open-input .input {
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--panel-border-color);
+  border-radius: 4px;
+  background: var(--bg-color);
+  color: inherit;
+}
+
+.typora-quick-open-list {
+  max-height: 360px;
+  overflow-y: auto;
+  margin-top: 8px;
+}
+
+.typora-quick-open-item {
+  padding: 6px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.typora-quick-open-item.active,
+.typora-quick-open-item:hover {
+  background: var(--active-file-bg-color);
+}
+
+.ty-quick-open-category-title {
+  font-size: 11px;
+  text-transform: uppercase;
+  color: var(--meta-content-color);
+  padding: 4px 8px;
+}
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.35);
+  z-index: 25;
+}
+
+.modal {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 26;
+}
+
+.modal-dialog {
+  width: min(400px, 90vw);
+  background: var(--bg-color);
+  border: var(--window-border);
+  border-radius: 6px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.25);
+  padding: 16px;
+}
+
+.modal-header {
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
