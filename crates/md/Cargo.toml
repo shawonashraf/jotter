@@ -1,0 +1,22 @@
+[package]
+name = "jotter-md"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]
+
+[features]
+wasm = ["dep:wasm-bindgen"]
+
+[dependencies]
+comrak = { version = "0.59", default-features = false }
+serde.workspace = true
+serde_json.workspace = true
+unicode-width.workspace = true
+wasm-bindgen = { version = "0.2.129", optional = true }
+
+[dev-dependencies]
+proptest.workspace = true
