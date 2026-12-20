@@ -156,7 +156,9 @@ impl FileService {
             if name.starts_with('.') || is_sensitive(&child) {
                 continue;
             }
-            let canonical = self.fs.canonicalize(&child).unwrap_or(child.clone());
+            let Ok(canonical) = self.fs.canonicalize(&child) else {
+                continue;
+            };
             if self.ensure_allowed(&canonical).is_err()
                 || self.ensure_not_sensitive(&canonical).is_err()
             {
@@ -170,10 +172,10 @@ impl FileService {
             if !is_dir && !is_markdown_file(&canonical) {
                 continue;
             }
-            let relative_path = canonical
-                .strip_prefix(root)
-                .unwrap_or(&canonical)
-                .to_path_buf();
+            let Ok(relative_path) = canonical.strip_prefix(root) else {
+                continue;
+            };
+            let relative_path = relative_path.to_path_buf();
             entries.push(FileEntry {
                 path: canonical.clone(),
                 relative_path,

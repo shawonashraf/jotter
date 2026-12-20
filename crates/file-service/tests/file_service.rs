@@ -343,3 +343,79 @@ fn file_tree_rejects_roots_outside_the_allowlist() {
         Err(FileError::OutsideAllowedRoots { .. })
     ));
 }
+
+struct SymlinkRedirectFs {
+    inner: RealFileSystem,
+    fail_canonicalize: PathBuf,
+    redirect_from: PathBuf,
+    redirect_to: PathBuf,
+}
+
+impl FileSystem for SymlinkRedirectFs {
+    fn read(&self, path: &Path) -> io::Result<Vec<u8>> {
+        self.inner.read(path)
+    }
+    fn write(&self, path: &Path, bytes: &[u8]) -> io::Result<()> {
+        self.inner.write(path, bytes)
+    }
+    fn sync(&self, path: &Path) -> io::Result<()> {
+        self.inner.sync(path)
+    }
+    fn rename(&self, from: &Path, to: &Path) -> io::Result<()> {
+        self.inner.rename(from, to)
+    }
+    fn remove(&self, path: &Path) -> io::Result<()> {
+        self.inner.remove(path)
+    }
+    fn metadata(&self, path: &Path) -> io::Result<FileMetadata> {
+        self.inner.metadata(path)
+    }
+    fn canonicalize(&self, path: &Path) -> io::Result<PathBuf> {
+        if path == self.fail_canonicalize {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "broken symlink"));
+        }
+        if path == self.redirect_from {
+            return self.inner.canonicalize(&self.redirect_to);
+        }
+        self.inner.canonicalize(path)
+    }
+    fn create_dir_all(&self, path: &Path) -> io::Result<()> {
+        self.inner.create_dir_all(path)
+    }
+    fn read_dir(&self, path: &Path) -> io::Result<Vec<PathBuf>> {
+        self.inner.read_dir(path)
+    }
+}
+
+#[test]
+fn walk_tree_skips_uncanonicalizable_and_escaped_symlink_entries() {
+    let root_a = tempfile::tempdir().unwrap();
+    let root_b = tempfile::tempdir().unwrap();
+    let ok_file = root_a.path().join("ok.md");
+    let broken_link = root_a.path().join("broken.md");
+    let escaped_link = root_a.path().join("escaped.md");
+    let target_in_b = root_b.path().join("other.md");
+
+    fs::write(&ok_file, "# OK\n").unwrap();
+    fs::write(&broken_link, "# Broken\n").unwrap();
+    fs::write(&escaped_link, "# Placeholder\n").unwrap();
+    fs::write(&target_in_b, "# Other Root\n").unwrap();
+
+    let canonical_root_a = RealFileSystem.canonicalize(root_a.path()).unwrap();
+    let fs_impl = Arc::new(SymlinkRedirectFs {
+        inner: RealFileSystem,
+        fail_canonicalize: canonical_root_a.join("broken.md"),
+        redirect_from: canonical_root_a.join("escaped.md"),
+        redirect_to: target_in_b,
+    });
+    let mut svc = FileService::new(
+        fs_impl,
+        vec![root_a.path().to_path_buf(), root_b.path().to_path_buf()],
+        10,
+    );
+
+    let tree = svc.list_tree(root_a.path()).unwrap();
+    let names: Vec<&str> = tree.entries.iter().map(|e| e.name.as_str()).collect();
+
+    assert_eq!(names, vec!["ok.md"]);
+}
