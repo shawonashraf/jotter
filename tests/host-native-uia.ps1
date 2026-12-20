@@ -357,7 +357,7 @@ function Test-AuxWindow([string]$menu, [string]$item, [string]$title, [string]$s
 try {
   Start-Jotter
   $mainPid = $script:process.Id
-  $expectedTitle = "synthetic-fixture.md $([char]0x2014) jotter"
+  $expectedTitle = "synthetic-fixture.md $([char]0x2014) Jotter"
   if ($script:window.Current.Name -ne $expectedTitle) {
     throw "expected main window title '$expectedTitle', got '$($script:window.Current.Name)'"
   }
@@ -376,8 +376,8 @@ try {
   }
 
   # 2. Verify Preferences and About open as separate visible top-level windows above main and close cleanly.
-  Test-AuxWindow "File" "Preferences..." "jotter Preferences" "host-native-preferences.png"
-  Test-AuxWindow "Help" "About jotter" "About jotter" "host-native-about.png"
+  Test-AuxWindow "File" "Preferences..." "Jotter Preferences" "host-native-preferences.png"
+  Test-AuxWindow "Help" "About Jotter" "About Jotter" "host-native-about.png"
 
   # 3. Verify File > New opens a second top-level document window (multi-window Typora 1 flow).
   Expand-TopMenu "File"

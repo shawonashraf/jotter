@@ -8,7 +8,7 @@ import { About } from "./About";
 async function start() {
   const backend = await connect();
   const info = await backend.appInfo().catch(() => ({
-    name: "jotter",
+    name: "Jotter",
     version: "0.1.0",
   }));
   render(() => <About info={info} />, document.body);

@@ -453,7 +453,7 @@ pub fn build_menu(app: &AppHandle, state: &AppState) -> tauri::Result<(Menu<Wry>
     let themes_submenu = Submenu::with_id(app, "themes_menu", TOP_LEVEL_MENUS[5], true)?;
 
     // 7. Help
-    let about = MenuItem::with_id(app, "help_about", "About jotter", true, None::<&str>)?;
+    let about = MenuItem::with_id(app, "help_about", "About Jotter", true, None::<&str>)?;
     let help_menu = Submenu::with_items(app, TOP_LEVEL_MENUS[6], true, &[&about])?;
 
     let menu = Menu::with_items(

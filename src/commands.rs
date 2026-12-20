@@ -266,7 +266,7 @@ fn write_file_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
 #[tauri::command]
 pub fn app_info() -> AppInfo {
     AppInfo {
-        name: "jotter".to_string(),
+        name: "Jotter".to_string(),
         version: env!("CARGO_PKG_VERSION").to_string(),
     }
 }

@@ -58,9 +58,9 @@ pub fn window_title(session: &WindowSession) -> String {
         .map(|file| file.to_string_lossy().into_owned())
         .unwrap_or_else(|| "Untitled".to_string());
     if session.document.is_dirty() {
-        format!("{name} • — jotter")
+        format!("{name} • — Jotter")
     } else {
-        format!("{name} — jotter")
+        format!("{name} — Jotter")
     }
 }
 
@@ -120,7 +120,7 @@ pub fn create_document_window(app: &AppHandle, label: &str) -> tauri::Result<Web
         .lock()
         .ok()
         .and_then(|sessions| sessions.get(label).map(window_title))
-        .unwrap_or_else(|| "Untitled — jotter".to_string());
+        .unwrap_or_else(|| "Untitled — Jotter".to_string());
 
     let flags = state
         .sessions
@@ -273,7 +273,7 @@ pub fn open_preferences_window(app: &AppHandle) -> tauri::Result<()> {
     open_dialog_window(
         app,
         "preferences",
-        "jotter Preferences",
+        "Jotter Preferences",
         "preferences.html",
         600.0,
         520.0,
@@ -285,7 +285,7 @@ pub fn open_about_window(app: &AppHandle) -> tauri::Result<()> {
     open_dialog_window(
         app,
         "about",
-        "About jotter",
+        "About Jotter",
         "about.html",
         440.0,
         320.0,

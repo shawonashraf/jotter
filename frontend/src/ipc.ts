@@ -339,7 +339,7 @@ export class MemoryBackend implements Backend {
   constructor(private source = "") {}
 
   async appInfo(): Promise<AppInfo> {
-    return { name: "jotter", version: "0.1.0" };
+    return { name: "Jotter", version: "0.1.0" };
   }
 
   async initialDocument(): Promise<OpenedDoc> {

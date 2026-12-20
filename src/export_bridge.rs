@@ -157,7 +157,7 @@ impl TauriSvgRenderer {
 
         let url = format!("export-render.html?requestId={request_id}");
         let window = WebviewWindowBuilder::new(app, &request_id, WebviewUrl::App(url.into()))
-            .title("jotter export renderer")
+            .title("Jotter export renderer")
             .visible(false)
             .inner_size(800.0, 600.0)
             .initialization_script(&init_script)

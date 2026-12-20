@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use std::sync::atomic::Ordering;
 
 use jotter::app::open_startup_file;
-use jotter::commands::{apply_reload_to_session, resolve_export_theme};
+use jotter::commands::{app_info, apply_reload_to_session, resolve_export_theme};
 use jotter::menu::TOP_LEVEL_MENUS;
 use jotter::settings::{Appearance, Settings, SettingsFile};
 use jotter::state::{AppState, BlockedEntry, OpenTarget, WindowFlags, WindowSession};
@@ -320,7 +320,8 @@ fn open_startup_file_loads_valid_markdown_and_rejects_sensitive_or_missing() {
     let main = sessions.get("main").unwrap();
     assert_eq!(main.document.as_str(), "# Hello\n\nBody.\n");
     assert!(main.stamp.is_some());
-    assert_eq!(window_title(main), "synthetic.md — jotter");
+    assert_eq!(window_title(main), "synthetic.md — Jotter");
+    assert_eq!(app_info().name, "Jotter");
 }
 
 #[test]
