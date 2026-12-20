@@ -209,10 +209,14 @@ pub(crate) fn open_path_for_window(
             let show_status_bar = lock(&state.settings)?.show_status_bar;
             {
                 let mut sessions = lock(&state.sessions)?;
+                let inherited_workspace = sessions
+                    .get(current_label)
+                    .and_then(|session| session.workspace_root.clone());
                 let mut session = WindowSession::new(&new_label, show_status_bar);
                 session.path = Some(loaded.path);
                 session.document = loaded.document;
                 session.stamp = Some(loaded.stamp);
+                session.workspace_root = inherited_workspace;
                 sessions.insert(new_label.clone(), session);
             }
             if let Err(error) = windows::create_document_window(app, &new_label) {
@@ -327,34 +331,38 @@ pub fn replace_source(
 }
 
 #[tauri::command]
-pub fn open_file_dialog(
+pub async fn open_file_dialog(
     app: AppHandle,
     window: WebviewWindow,
-    state: State<'_, AppState>,
 ) -> Result<Option<OpenOutcome>, String> {
-    let Some(path) = rfd::FileDialog::new()
-        .add_filter("Markdown", &["md", "markdown", "mdown", "txt"])
-        .pick_file()
-    else {
-        return Ok(None);
-    };
-    open_path_for_window(&app, state.inner(), window.label(), &path, true).map(Some)
+    let current_label = window.label().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("Markdown", &["md", "markdown", "mdown", "txt"])
+            .pick_file()
+        else {
+            return Ok(None);
+        };
+        let state = app.state::<AppState>();
+        open_path_for_window(&app, state.inner(), &current_label, &path, true).map(Some)
+    })
+    .await
+    .map_err(|error| format!("open_file_dialog task failed: {error}"))?
 }
 
 #[tauri::command]
-pub fn open_path(
+pub async fn open_path(
     app: AppHandle,
     window: WebviewWindow,
-    state: State<'_, AppState>,
     path: String,
 ) -> Result<OpenOutcome, String> {
-    open_path_for_window(
-        &app,
-        state.inner(),
-        window.label(),
-        Path::new(&path),
-        false,
-    )
+    let current_label = window.label().to_string();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        open_path_for_window(&app, state.inner(), &current_label, Path::new(&path), false)
+    })
+    .await
+    .map_err(|error| format!("open_path task failed: {error}"))?
 }
 
 #[tauri::command]

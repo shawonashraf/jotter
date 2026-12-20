@@ -863,11 +863,15 @@ fn open_recent_index(app: &AppHandle, index: usize) {
     let (Some(path), Some(target)) = (path, windows::focused_document_window(app)) else {
         return;
     };
-    let state = app.state::<AppState>();
-    if let Ok(outcome) = commands::open_path_for_window(app, state.inner(), &target, &path, true)
-        && outcome.action == "loaded"
-        && let Some(document) = outcome.document
-    {
-        emit(app, &outcome.label, "document-opened", document);
-    }
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<AppState>();
+        if let Ok(outcome) =
+            commands::open_path_for_window(&app, state.inner(), &target, &path, true)
+            && outcome.action == "loaded"
+            && let Some(document) = outcome.document
+        {
+            emit(&app, &outcome.label, "document-opened", document);
+        }
+    });
 }

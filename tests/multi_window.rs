@@ -373,3 +373,25 @@ fn theme_file_url_preserves_nested_subdirectories_with_verbatim_prefix() {
         format!("{}/sub/deep/custom%20theme.css", theme_protocol_origin())
     );
 }
+
+#[test]
+fn window_creating_tauri_commands_are_async_to_avoid_windows_webview2_deadlock() {
+    // On Windows WebView2, calling WebviewWindowBuilder::build() from a synchronous
+    // #[tauri::command] deadlocks the UI thread (new window appears and freezes).
+    let commands_rs =
+        fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/src/commands.rs")).unwrap();
+    for cmd in [
+        "open_path",
+        "open_file_dialog",
+        "open_preferences",
+        "open_about",
+        "new_window",
+        "export_document",
+    ] {
+        let async_sig = format!("pub async fn {cmd}(");
+        assert!(
+            commands_rs.contains(&async_sig),
+            "expected `{async_sig}` in src/commands.rs so creating windows never deadlocks WebView2"
+        );
+    }
+}
