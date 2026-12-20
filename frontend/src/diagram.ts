@@ -5,6 +5,8 @@
 // `0c33b171d59484fd9e15a36aabf391772c3cdcd0`), Copyright 2026 Mohammad Askari,
 // licensed under the Apache License, Version 2.0.
 
+import { dropUnsafeLinks } from "./math";
+
 export type DiagramKind = "mermaid" | "flow";
 
 /** Map a fenced code block language tag to a supported diagram renderer kind. */
@@ -197,6 +199,7 @@ export function drawDiagram(
         return fail("Mermaid", err);
       }
       preview.innerHTML = svg;
+      dropUnsafeLinks(preview);
       const el = preview.querySelector("svg");
       el?.classList.add("mermaid-svg");
       return { mermaidType: el?.getAttribute("aria-roledescription") ?? undefined };
@@ -215,6 +218,7 @@ export function drawDiagram(
         fill: "var(--bg-color)",
       });
       liveColours(await loadRaphael(), preview);
+      dropUnsafeLinks(preview);
     } catch (err) {
       return fail("Flowchart", err);
     }

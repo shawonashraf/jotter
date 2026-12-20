@@ -40,7 +40,7 @@ import {
   type WindowFlags,
 } from "./ipc";
 import { type Flavor, initMd, parseMarkdown, type PMNodeJson, serializeDoc, setFlavor } from "./md";
-import { setMathOptions } from "./math";
+import { getMathOptions, setMathOptions } from "./math";
 
 function activeHeadingIndex(view: EditorView): number {
   const head = view.state.selection.head;
@@ -315,8 +315,10 @@ async function start() {
 
   backend.onSettingsChanged((next) => {
     setFlavor(next.flavor);
-    setMathOptions({ autoNumber: next.autoNumberMath });
-    refreshMathBlocks();
+    if (next.autoNumberMath !== getMathOptions().autoNumber) {
+      setMathOptions({ autoNumber: next.autoNumberMath });
+      refreshMathBlocks();
+    }
     setUi("showStatusBar", next.showStatusBar && currentFlags.showStatusBar);
   });
 

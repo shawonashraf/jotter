@@ -81,18 +81,26 @@ export interface Rendered {
 }
 
 let options: MathOptions = { autoNumber: true };
+// Locked to the `tex.tags` mode MathJax actually initialized with so `texReset`
+// never drifts out of sync with live equation numbering (Typora requires reload).
+let loadedAutoNumber: boolean | null = null;
 
 /** Set math options before the first formula renders (changing `tags` requires reload). */
 export function setMathOptions(opts: Partial<MathOptions>): void {
   const prevAutoNumber = options.autoNumber;
   options = { ...options, ...opts };
-  if (prevAutoNumber !== options.autoNumber) {
+  if (prevAutoNumber !== options.autoNumber && loadedAutoNumber === null) {
     clearMathCache();
   }
 }
 
 export function getMathOptions(): Readonly<MathOptions> {
   return options;
+}
+
+/** Auto-numbering mode actually active in the loaded MathJax instance. */
+export function effectiveAutoNumber(): boolean {
+  return loadedAutoNumber ?? options.autoNumber;
 }
 
 // Typora's iTeX / HTML-style macro aliases layered on top of MathJax's TeX macros.
@@ -144,16 +152,18 @@ export function hasMath(markdown: string, inline: boolean): boolean {
   return /\$\$|^\s*(`{3,}|~{3,})\s*math\b/m.test(markdown) || (inline && /\$[^\s$]/.test(markdown));
 }
 
-function load(): Promise<MathJaxObject> {
-  loading ??= new Promise<MathJaxObject>((resolve, reject) => {
-    const base = vendorBaseUrl();
-    window.MathJax = {
-      loader: {
-        paths: { mathjax: `${base}/mathjax`, fonts: `${base}/@mathjax` },
-        // `ui/safe` drops unsafe \href URLs, ids, classes, and styles from formulas.
-        load: ["[tex]/textmacros", "ui/safe"],
-      },
-      safe: {
+/** Build the MathJax 4 configuration object for `tex-svg.js`. */
+export function buildMathJaxConfig(base: string, autoNumber: boolean): Record<string, unknown> {
+  return {
+    loader: {
+      paths: { mathjax: `${base}/mathjax`, fonts: `${base}/@mathjax` },
+      // `ui/safe` drops unsafe \href URLs, ids, classes, and styles from formulas.
+      load: ["[tex]/textmacros", "ui/safe"],
+    },
+    // Assistive hidden MathML enabled; speech/braille workers are not bundled.
+    // `SafeMathDocumentMixin` reads `options.safeOptions` (not top-level `safe`).
+    options: {
+      safeOptions: {
         safeProtocols: {
           http: true,
           https: true,
@@ -163,55 +173,61 @@ function load(): Promise<MathJaxObject> {
           data: false,
         },
       },
-      // Assistive hidden MathML enabled; speech/braille workers are not bundled.
-      options: {
-        menuOptions: {
-          settings: {
-            inTabOrder: false,
-            assistiveMml: true,
-            collapsible: false,
-            speech: false,
-            braille: false,
-            enrich: false,
-          },
+      menuOptions: {
+        settings: {
+          inTabOrder: false,
+          assistiveMml: true,
+          collapsible: false,
+          speech: false,
+          braille: false,
+          enrich: false,
         },
       },
-      startup: {
-        typeset: false,
-        ready() {
-          const mj = window.MathJax as MathJaxObject;
-          // Typora's adjustment: render CJK characters in the operator dictionary as text.
-          try {
-            const ranges = mj._.core?.MmlTree?.OperatorDictionary?.RANGES;
-            if (ranges) {
-              for (const index of [28, 30, 33, 47]) {
-                if (ranges[index]) ranges[index][3] = "mtext";
-              }
+    },
+    startup: {
+      typeset: false,
+      ready() {
+        const mj = window.MathJax as MathJaxObject;
+        // Typora's adjustment: render CJK characters in the operator dictionary as text.
+        try {
+          const ranges = mj._.core?.MmlTree?.OperatorDictionary?.RANGES;
+          if (ranges) {
+            for (const index of [28, 30, 33, 47]) {
+              if (ranges[index]) ranges[index][3] = "mtext";
             }
-          } catch {
-            // Keep default dictionary if MathJax internals differ.
           }
-          mj.startup.defaultReady();
-          mj.startup.document.addStyleSheet();
-        },
+        } catch {
+          // Keep default dictionary if MathJax internals differ.
+        }
+        mj.startup.defaultReady();
+        mj.startup.document.addStyleSheet();
       },
-      tex: {
-        maxBuffer: 10 * 1024,
-        processEscapes: true,
-        macros,
-        packages: { "[+]": ["noundefined", "autoload", "ams", "textmacros"] },
-        tags: options.autoNumber ? "all" : "none",
-        formatError(jax: MathJaxTexJax, err: MathJaxErrorNode) {
-          const message = err.message.replace(/\n.*/, "");
-          return jax.parseOptions.nodeFactory.create("error", message, err.id, `Error: ${message}`);
-        },
-        useLabelIds: true,
+    },
+    tex: {
+      maxBuffer: 10 * 1024,
+      processEscapes: true,
+      macros,
+      packages: { "[+]": ["noundefined", "autoload", "ams", "textmacros"] },
+      tags: autoNumber ? "all" : "none",
+      formatError(jax: MathJaxTexJax, err: MathJaxErrorNode) {
+        const message = err.message.replace(/\n.*/, "");
+        return jax.parseOptions.nodeFactory.create("error", message, err.id, `Error: ${message}`);
       },
-      svg: { scale: 1, linebreaks: { inline: false } },
-    };
+      useLabelIds: true,
+    },
+    svg: { scale: 1, linebreaks: { inline: false } },
+  };
+}
+
+function load(): Promise<MathJaxObject> {
+  loading ??= new Promise<MathJaxObject>((resolve, reject) => {
+    const base = vendorBaseUrl();
+    loadedAutoNumber = options.autoNumber;
+    window.MathJax = buildMathJaxConfig(base, loadedAutoNumber);
 
     const fail = (err: unknown) => {
       loading = null;
+      loadedAutoNumber = null;
       reject(err instanceof Error ? err : new Error(String(err)));
     };
 
@@ -313,7 +329,7 @@ export function clearMathCache(): void {
 
 /** Render TeX sequentially (so equation numbering stays ordered) and cache the result. */
 export function renderTex(tex: string, display: boolean, start = 1): Promise<Rendered> {
-  const numbered = display && options.autoNumber;
+  const numbered = display && effectiveAutoNumber();
   const key = `${display ? (numbered ? start : "d") : "i"}\0${tex}`;
   const hit = cache.get(key);
   if (hit) {
