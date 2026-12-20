@@ -2,6 +2,9 @@
 
 Jotter is an open-source, single-pane WYSIWYG Markdown desktop editor for Windows, macOS, and Linux (`.deb` and `.rpm`).
 
+![screenshot](./screenshot.png)
+
+
 ## Features
 
 - **Distraction-free WYSIWYG editing:** Live inline formatting with clean Markdown round-tripping, plus a toggleable Source Code Mode (`Ctrl+/` / `Cmd+/`).
