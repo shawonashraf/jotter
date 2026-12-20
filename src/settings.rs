@@ -35,7 +35,7 @@ impl Default for Settings {
                 dark: "jotter-dark".to_string(),
                 appearance: Appearance::Auto,
             },
-            allow_remote: false,
+            allow_remote: true,
             allow_yaml_export_settings: false,
             workspace_root: None,
             flavor: Flavor::default(),

@@ -4,7 +4,7 @@ import { App } from "../src/chrome/App";
 import { createCloseHandlers } from "../src/chrome/CloseDialog";
 import { Search } from "../src/chrome/search";
 import { setUi, ui } from "../src/chrome/store";
-import { createMemoryBackend, resolveAssetUrl } from "../src/ipc";
+import { createMemoryBackend, DEFAULT_SETTINGS, resolveAssetUrl } from "../src/ipc";
 
 describe("Typora 1 single-pane chrome", () => {
   let dispose: (() => void) | null = null;
@@ -204,5 +204,10 @@ describe("Typora 1 single-pane chrome", () => {
     ]) {
       expect(resolveAssetUrl(untouched, "main", true)).toBe(untouched);
     }
+  });
+
+  it("enables remote resources by default while keeping YAML export settings disabled", () => {
+    expect(DEFAULT_SETTINGS.allowRemote).toBe(true);
+    expect(DEFAULT_SETTINGS.allowYamlExportSettings).toBe(false);
   });
 });

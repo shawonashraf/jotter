@@ -1,0 +1,3 @@
+import{Ht as e,_n as t,bn as n,jt as r}from"./mermaid.core-L75eWMCb.js";import{n as i}from"./mermaid-parser.core-CIuawdNu.js";var a={parse:n(async e=>{let n=await i(`info`,e);t.debug(n)},`parse`)},o={version:`12.2.0`},s={parser:a,db:{getVersion:n(()=>o.version,`getVersion`)},renderer:{draw:n((n,i,a)=>{t.debug(`rendering info diagram
+`+n);let o=r(i);e(o,100,400,!0),o.append(`g`).append(`text`).attr(`x`,100).attr(`y`,40).attr(`class`,`version`).attr(`font-size`,32).style(`text-anchor`,`middle`).text(`v${a}`)},`draw`)}};export{s as diagram};
+//# sourceMappingURL=infoDiagram-MVDRKAX5-BeG1WIml.js.map

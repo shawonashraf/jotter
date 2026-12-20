@@ -9,9 +9,61 @@ use tauri::Manager;
 use crate::commands;
 use crate::menu;
 use crate::protocols;
-use crate::settings::SettingsFile;
+use crate::settings::{Settings, SettingsFile};
 use crate::state::{AppState, absolute_path, canonicalize_clean, lock};
 use crate::windows;
+
+/// Resolve the application config directory prior to Tauri startup so persisted
+/// settings (such as `allow_remote` CSP policy) can be applied before `Builder::run`.
+pub fn resolve_startup_config_dir(identifier: &str) -> Option<PathBuf> {
+    if let Some(dir) = std::env::var_os("JOTTER_CONFIG_DIR").filter(|value| !value.is_empty()) {
+        return Some(PathBuf::from(dir));
+    }
+    #[cfg(target_os = "windows")]
+    {
+        std::env::var_os("APPDATA")
+            .filter(|value| !value.is_empty())
+            .map(|dir| PathBuf::from(dir).join(identifier))
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME")
+            .filter(|value| !value.is_empty())
+            .map(|home| {
+                PathBuf::from(home)
+                    .join("Library")
+                    .join("Application Support")
+                    .join(identifier)
+            })
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .filter(|value| !value.is_empty())
+            .map(PathBuf::from)
+            .or_else(|| {
+                std::env::var_os("HOME")
+                    .filter(|value| !value.is_empty())
+                    .map(|home| PathBuf::from(home).join(".config"))
+            })
+            .map(|dir| dir.join(identifier))
+    }
+}
+
+/// Load persisted startup settings from `config_dir/settings.json`, falling back to defaults.
+pub fn load_startup_settings(config_dir: Option<&Path>) -> Settings {
+    config_dir
+        .map(|directory| directory.join("settings.json"))
+        .and_then(|path| SettingsFile::load(&path).ok())
+        .unwrap_or_default()
+}
+
+/// Apply the WebView2 CSP matching `allow_remote` to Tauri's runtime config before launch.
+pub fn apply_startup_csp(config: &mut tauri::Config, allow_remote: bool) {
+    config.app.security.csp = Some(tauri::utils::config::Csp::Policy(protocols::build_csp(
+        allow_remote,
+    )));
+}
 
 /// Validate and load a CLI startup Markdown file path into the initial `"main"` window.
 /// Rejects missing paths, directories, and sensitive paths without modifying `"main"`.
@@ -45,6 +97,11 @@ pub fn open_startup_file(state: &AppState, raw_arg: &OsStr) -> Result<bool, Stri
 }
 
 pub fn run() {
+    let mut context = tauri::generate_context!();
+    let startup_config_dir = resolve_startup_config_dir(&context.config().identifier);
+    let startup_settings = load_startup_settings(startup_config_dir.as_deref());
+    apply_startup_csp(context.config_mut(), startup_settings.allow_remote);
+
     tauri::Builder::default()
         .register_uri_scheme_protocol("jotter-theme", |ctx, request| {
             let Some(state) = ctx.app_handle().try_state::<AppState>() else {
@@ -183,6 +240,6 @@ pub fn run() {
             commands::open_about,
             commands::new_window,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("failed to run jotter");
 }

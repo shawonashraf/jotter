@@ -220,7 +220,7 @@ export const DEFAULT_SETTINGS: Settings = {
     dark: "jotter-dark",
     appearance: "Auto",
   },
-  allowRemote: false,
+  allowRemote: true,
   allowYamlExportSettings: false,
   workspaceRoot: null,
   flavor: { inlineMath: false, highlight: false, subscript: false, superscript: false },

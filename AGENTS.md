@@ -29,7 +29,7 @@ Instructions for coding agents working in `jotter`.
    - `jotter-asset://localhost/<window-label>/...` MUST verify `ctx.webview_label() == <window-label>` and scope access strictly to that window's open document/workspace directory.
    - Reject `..` traversal, percent-encoded escapes, symlink escapes, and sensitive paths (`.ssh`, `.gnupg`, `.aws`, `.kube`, `.docker`, `.netrc`, `credentials`, `id_rsa*`, etc.) across `file-service`, `protocols.rs`, and `export-service`.
    - `export_render_complete` must verify `window.label() == request_id`.
-   - Remote `http://`/`https://` resources are blocked by default via WebView2 CSP (`tauri.conf.json`) and logged via `securitypolicyviolation` → `report_blocked_resource`.
+   - Remote `http://`/`https://` styles, fonts, images, and connections are allowed by default via WebView2 CSP (`tauri.conf.json`, controlled by `Settings.allow_remote` at startup while keeping `script-src` strictly local); when disabled, violations are logged via `securitypolicyviolation` → `report_blocked_resource`.
 5. **Dedicated clean export (`crates/export-service`, `src/export_bridge.rs`, `frontend/src/export-render.ts`):**
    - Never print or serialize the live `#write` editing DOM.
    - Pre-render math and diagrams through the isolated `export-render.html` hidden WebView fed only raw TeX/diagram strings, sanitize all SVGs/HTML (no `<script>`, no `on*`, no entity-obfuscated `javascript:`/`vbscript:` URIs), and keep YAML front-matter export settings disabled by default.

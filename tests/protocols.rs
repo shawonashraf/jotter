@@ -1,9 +1,10 @@
 use std::collections::HashMap;
 use std::fs;
 
+use jotter::app::{apply_startup_csp, load_startup_settings};
 use jotter::protocols::{
-    ProtocolError, asset_protocol_response, mime_type_for_path, resolve_asset_request,
-    resolve_theme_request,
+    DEFAULT_CSP, ProtocolError, STRICT_CSP, asset_protocol_response, build_csp,
+    mime_type_for_path, resolve_asset_request, resolve_theme_request,
 };
 use jotter::settings::Settings;
 use jotter::state::{AppState, WindowFlags, WindowSession};
@@ -246,4 +247,70 @@ fn asset_protocol_response_rejects_mismatched_caller_label() {
 
     let empty_caller = asset_protocol_response(&state, "", &req_main);
     assert_eq!(empty_caller.status(), StatusCode::FORBIDDEN);
+}
+
+#[test]
+fn csp_allows_remote_by_default_matches_tauri_conf_and_respects_startup_setting() {
+    let raw_conf = fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/tauri.conf.json"))
+        .expect("tauri.conf.json should be readable");
+    let parsed_conf: serde_json::Value =
+        serde_json::from_str(&raw_conf).expect("tauri.conf.json should be valid JSON");
+    let conf_csp = parsed_conf["app"]["security"]["csp"]
+        .as_str()
+        .expect("app.security.csp should be a string");
+
+    assert_eq!(conf_csp, DEFAULT_CSP);
+    assert_eq!(build_csp(true), DEFAULT_CSP);
+    assert_eq!(build_csp(false), STRICT_CSP);
+
+    // Remote styles, images, fonts, and connections are allowed when enabled;
+    // remote scripts are NEVER allowed.
+    assert!(DEFAULT_CSP.contains("script-src 'self' 'wasm-unsafe-eval';"));
+    assert!(DEFAULT_CSP.contains("style-src 'self' 'unsafe-inline' http://jotter-theme.localhost https: http:;"));
+    assert!(DEFAULT_CSP.contains("img-src 'self' http://jotter-asset.localhost http://jotter-theme.localhost data: blob: https: http:;"));
+    assert!(DEFAULT_CSP.contains("font-src 'self' http://jotter-theme.localhost data: https: http:;"));
+    assert!(!STRICT_CSP.contains("https:"));
+
+    // Startup config mutation switches CSP based on persisted Settings::allow_remote.
+    let temp = tempfile::tempdir().unwrap();
+    let settings_path = temp.path().join("settings.json");
+
+    // Missing settings file -> defaults to allow_remote = true.
+    let default_loaded = load_startup_settings(Some(temp.path()));
+    assert!(default_loaded.allow_remote);
+
+    // Persisted allow_remote = false -> strict CSP at startup.
+    let strict_settings = Settings {
+        allow_remote: false,
+        ..Settings::default()
+    };
+    jotter::settings::SettingsFile::save(&settings_path, &strict_settings).unwrap();
+    let reloaded_strict = load_startup_settings(Some(temp.path()));
+    assert!(!reloaded_strict.allow_remote);
+
+    let mut tauri_config: tauri::Config =
+        serde_json::from_str(&raw_conf).expect("tauri.conf.json should parse as tauri::Config");
+    apply_startup_csp(&mut tauri_config, reloaded_strict.allow_remote);
+    assert_eq!(
+        tauri_config
+            .app
+            .security
+            .csp
+            .as_ref()
+            .map(ToString::to_string)
+            .as_deref(),
+        Some(STRICT_CSP)
+    );
+
+    apply_startup_csp(&mut tauri_config, true);
+    assert_eq!(
+        tauri_config
+            .app
+            .security
+            .csp
+            .as_ref()
+            .map(ToString::to_string)
+            .as_deref(),
+        Some(DEFAULT_CSP)
+    );
 }

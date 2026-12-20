@@ -123,12 +123,12 @@ fn blocked_resource_log_records_csp_violations() {
     );
 
     let settings = Settings {
-        allow_remote: true,
+        allow_remote: false,
         ..Settings::default()
     };
     let settings_path = temp.path().join("settings.json");
     SettingsFile::save(&settings_path, &settings).unwrap();
-    assert!(SettingsFile::load(&settings_path).unwrap().allow_remote);
+    assert!(!SettingsFile::load(&settings_path).unwrap().allow_remote);
 
     // Single-component relative paths must not fail in create_dir_all("").
     let rel_name = format!(".jotter-rel-settings-{}.json", std::process::id());
@@ -141,7 +141,7 @@ fn blocked_resource_log_records_csp_violations() {
     }
     let _cleanup = Cleanup(rel_path.clone());
     SettingsFile::save(&rel_path, &settings).unwrap();
-    assert!(SettingsFile::load(&rel_path).unwrap().allow_remote);
+    assert!(!SettingsFile::load(&rel_path).unwrap().allow_remote);
 }
 
 #[test]
@@ -246,12 +246,12 @@ fn update_settings_persists_before_mutating_and_resets_default_themes_dir() {
         false,
     );
     let attempted = Settings {
-        allow_remote: true,
+        allow_remote: false,
         themes_dir: Some(custom_themes.display().to_string()),
         ..Settings::default()
     };
     assert!(failing_state.apply_settings_update(attempted).is_err());
-    assert!(!failing_state.settings.lock().unwrap().allow_remote);
+    assert!(failing_state.settings.lock().unwrap().allow_remote);
     assert_eq!(
         *failing_state.themes_dir.lock().unwrap(),
         default_themes

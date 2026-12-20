@@ -2,10 +2,10 @@ use jotter::settings::{Appearance, Settings, SettingsFile, ThemeSelection};
 use jotter_md::Flavor;
 
 #[test]
-fn defaults_block_remote_and_yaml_export_settings() {
+fn defaults_allow_remote_and_block_yaml_export_settings() {
     let settings = Settings::default();
 
-    assert!(!settings.allow_remote);
+    assert!(settings.allow_remote);
     assert!(!settings.allow_yaml_export_settings);
     assert_eq!(settings.appearance, Appearance::Auto);
     assert_eq!(settings.theme.light, "jotter-light");
@@ -28,7 +28,7 @@ fn settings_round_trip_through_an_atomic_json_file() {
             dark: "Night".to_string(),
             appearance: Appearance::Dark,
         },
-        allow_remote: true,
+        allow_remote: false,
         allow_yaml_export_settings: true,
         workspace_root: Some(temp.path().join("notes").display().to_string()),
         flavor: Flavor::all(),
@@ -69,6 +69,8 @@ fn partial_legacy_settings_json_fills_new_defaults() {
 
     let loaded = SettingsFile::load(&path).unwrap();
     assert_eq!(loaded.appearance, Appearance::Light);
+    assert!(!loaded.allow_remote);
+    assert!(!loaded.allow_yaml_export_settings);
     assert_eq!(loaded.theme.light, "jotter-light");
     assert_eq!(loaded.theme.dark, "jotter-dark");
     assert!(loaded.auto_number_math);
